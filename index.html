@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Taksi Rehberi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="ust">
+    <button id="vardiyaChip" class="chip">Vardiya kapalı</button>
+    <span id="havaChip" class="chip sessiz">Hava…</span>
+    <span id="hedefChip" class="chip sessiz">0 ₺</span>
+  </header>
+  <div id="uyariBant" hidden></div>
+
+  <!-- HARİTA -->
+  <section id="v-harita" class="gorunum aktif">
+    <div id="harita"></div>
+    <div id="haritaDugmeler">
+      <button id="btnKonum" class="yuvarlak" aria-label="Konumuma git">◎</button>
+      <button id="btnIsi" class="yuvarlak" aria-label="Isı haritası">▦</button>
+    </div>
+    <div id="oneriPanel">
+      <div class="panelBas">
+        <strong id="oneriBaslik">Şimdi nereye?</strong>
+        <select id="yakaSec" aria-label="Yaka">
+          <option value="hepsi">İki yaka</option>
+          <option value="A">Avrupa</option>
+          <option value="N">Anadolu</option>
+        </select>
+      </div>
+      <ol id="oneriListe"></ol>
+    </div>
+  </section>
+
+  <!-- VARDİYA -->
+  <section id="v-vardiya" class="gorunum">
+    <div class="kart buyuk">
+      <div class="satir"><span>Vardiya</span><strong id="vSure">—</strong></div>
+      <div class="satir"><span>Bugün (brüt)</span><strong id="vBrut">0 ₺</strong></div>
+      <div class="ilerleme"><div id="vHedefBar"></div></div>
+      <div class="satir kucuk"><span id="vHedefYazi">Hedef: —</span><span id="vSefer">0 sefer</span></div>
+      <div class="satir kucuk"><span>Dolu km / boş km</span><span id="vKm">0 / 0</span></div>
+      <div class="satir kucuk"><span>Son moladan beri</span><span id="vMola">—</span></div>
+    </div>
+
+    <button id="btnYolcu" class="dev sari">MÜŞTERİ BİNDİ</button>
+    <div class="ikili">
+      <button id="btnMola" class="orta">MOLA BAŞLAT</button>
+      <button id="btnSes" class="orta">🎤 SESLE</button>
+    </div>
+    <button id="btnVardiya" class="orta cizgili">VARDİYA BAŞLAT</button>
+    <p class="ipucu">Sesle örnekler: "müşteri bindi", "350 lira kart", "mola", "mola bitti", "yakıt 800".</p>
+
+    <h3>Bugünkü seferler</h3>
+    <ul id="seferListe" class="liste"></ul>
+  </section>
+
+  <!-- KAZANÇ -->
+  <section id="v-kazanc" class="gorunum">
+    <div class="sekmeler" id="donemSec">
+      <button data-d="gun" class="secili">Bugün</button>
+      <button data-d="hafta">Bu hafta</button>
+      <button data-d="ay">Bu ay</button>
+    </div>
+    <div class="kart">
+      <div class="net"><span>Net kazanç</span><strong id="kNet">0 ₺</strong><small id="kSaat">saat başı —</small></div>
+      <div class="satir"><span>Brüt</span><strong id="kBrut">0 ₺</strong></div>
+      <div class="satir"><span>Giderler</span><strong id="kGider">0 ₺</strong></div>
+      <div id="kGiderDetay" class="giderDetay"></div>
+      <div class="satir kucuk"><span>Sefer / çalışma saati</span><span id="kSefer">—</span></div>
+      <div class="satir kucuk"><span>Boş km oranı</span><span id="kBos">—</span></div>
+    </div>
+
+    <h3>Gider ekle</h3>
+    <form id="giderForm" class="kart form">
+      <div class="cipler" id="giderTur"></div>
+      <input id="giderTutar" type="number" inputmode="decimal" placeholder="Tutar (₺)" required>
+      <input id="giderNot" type="text" placeholder="Not (isteğe bağlı)">
+      <button class="orta sari" type="submit">GİDERİ KAYDET</button>
+    </form>
+    <ul id="giderListe" class="liste"></ul>
+
+    <h3>En iyi saatlerin</h3>
+    <p class="ipucu">Senin seferlerinden: her saat diliminde kazandığın ortalama tutar.</p>
+    <div id="saatGrafik" class="barlar"></div>
+
+    <h3>En iyi bölgelerin</h3>
+    <div id="bolgeGrafik" class="barlar"></div>
+  </section>
+
+  <!-- AYARLAR -->
+  <section id="v-ayar" class="gorunum">
+    <h3>Etkinlikler (maç, konser, fuar)</h3>
+    <form id="etkinlikForm" class="kart form">
+      <select id="eMekan"></select>
+      <input id="eAd" type="text" placeholder="Etkinlik adı (ör. GS-FB maçı)">
+      <label>Tarih <input id="eTarih" type="date" required></label>
+      <label>Bitiş saati <input id="eSaat" type="time" required></label>
+      <button class="orta sari" type="submit">ETKİNLİK EKLE</button>
+    </form>
+    <ul id="etkinlikListe" class="liste"></ul>
+
+    <h3>Ayarlar</h3>
+    <form id="ayarForm" class="kart form">
+      <label>Vardiya tipi
+        <select name="vardiyaTip"><option value="gunduz">Gündüz (08-20)</option><option value="gece">Gece (20-08)</option></select></label>
+      <label>Vardiya süresi (saat) <input name="vardiyaSaat" type="number" min="1" max="16"></label>
+      <label>Günlük hedef (₺) <input name="hedef" type="number" inputmode="numeric"></label>
+      <label>Kaç saatte bir mola? <input name="molaAralik" type="number" step="0.5" min="0.5"></label>
+      <label>Mola süresi (dakika) <input name="molaSure" type="number" min="5"></label>
+      <label>Kira şekli
+        <select name="kiraTip"><option value="yok">Kira yok (araç benim)</option><option value="gunluk">Vardiya başı sabit</option><option value="yuzde">Brütün yüzdesi</option></select></label>
+      <label>Kira tutarı (₺ ya da %) <input name="kiraTutar" type="number" inputmode="decimal"></label>
+      <label>Navigasyon
+        <select name="nav"><option value="google">Google Haritalar</option><option value="yandex">Yandex Navigasyon</option><option value="waze">Waze</option></select></label>
+      <label>Tema
+        <select name="tema"><option value="oto">Otomatik (gece koyu)</option><option value="koyu">Hep koyu</option><option value="acik">Hep açık</option></select></label>
+      <label class="tik"><input name="sesli" type="checkbox"> Hatırlatmaları sesli oku</label>
+      <label class="tik"><input name="ekranAcik" type="checkbox"> Vardiyada ekranı açık tut</label>
+      <button class="orta sari" type="submit">KAYDET</button>
+    </form>
+    <button id="btnBildirim" class="orta cizgili">BİLDİRİMLERE İZİN VER</button>
+
+    <h3>Yedek</h3>
+    <div class="ikili">
+      <button id="btnYedekAl" class="orta cizgili">YEDEK İNDİR</button>
+      <label class="orta cizgili dosyaBtn">YEDEK YÜKLE<input id="yedekDosya" type="file" accept=".json" hidden></label>
+    </div>
+    <button id="btnCsv" class="orta cizgili">SEFERLERİ EXCEL (CSV) İNDİR</button>
+    <p class="ipucu">Verilerin sadece bu telefonda saklanır. Haftada bir yedek indirmeni öneririm. Haritaya uzun basarak kendi noktanı ekleyebilirsin.</p>
+  </section>
+
+  <nav id="alt">
+    <button data-v="harita" class="secili"><span>⌖</span>Harita</button>
+    <button data-v="vardiya"><span>⏱</span>Vardiya</button>
+    <button data-v="kazanc"><span>₺</span>Kazanç</button>
+    <button data-v="ayar"><span>⚙</span>Ayarlar</button>
+  </nav>
+</div>
+
+<!-- Ücret giriş penceresi -->
+<dialog id="ucretDlg">
+  <form method="dialog" id="ucretForm">
+    <h2>Sefer bitti</h2>
+    <input id="ucretInput" type="number" inputmode="numeric" placeholder="Ücret ₺" autocomplete="off">
+    <div class="uclu">
+      <button value="Nakit" class="orta sari">NAKİT</button>
+      <button value="Kart" class="orta sari">KART</button>
+      <button value="Uygulama" class="orta sari">UYGULAMA</button>
+    </div>
+    <button value="iptal" class="orta cizgili">Vazgeç</button>
+  </form>
+</dialog>
+
+<!-- Özel nokta ekleme -->
+<dialog id="noktaDlg">
+  <form method="dialog" id="noktaForm">
+    <h2>Buraya nokta ekle</h2>
+    <input id="noktaAd" type="text" placeholder="Nokta adı" required>
+    <select id="noktaTur"></select>
+    <div class="ikili">
+      <button value="ekle" class="orta sari">EKLE</button>
+      <button value="iptal" class="orta cizgili" formnovalidate>VAZGEÇ</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script src="lib/leaflet.js"></script>
+<script src="lib/leaflet-heat.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
