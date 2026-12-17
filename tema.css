@@ -184,3 +184,6 @@ html[data-tema=koyu] .sekmeler button.secili{background:var(--ink);color:var(--b
 
 /* Plaka menüsü */
 #plakaMenu{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:20px;box-shadow:0 20px 50px #00000059}
+
+#oneriListe .bilgi{line-height:1.45}
+#oneriListe .saatlik{color:var(--ink);font-weight:800}

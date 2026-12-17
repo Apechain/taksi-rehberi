@@ -4,7 +4,7 @@ window.Rehber = { kancalar: {}, devirModu: false };
 const R = window.Rehber;
 // ---------- Depolama ----------
 const ANAHTAR = 'taksiRehberi.v1';
-const VARSAYILAN_AYAR = { vardiyaBas: '08:00', vardiyaBit: '20:00', vardiyaTip: 'gunduz', vardiyaSaat: 12, hedef: 3000, molaAralik: 2, molaSure: 20, kiraTip: 'yok', kiraTutar: 0, nav: 'google', tema: 'oto', sesli: true, ekranAcik: true };
+const VARSAYILAN_AYAR = { vardiyaBas: '08:00', vardiyaBit: '20:00', vardiyaTip: 'gunduz', vardiyaSaat: 12, gecisUcreti: 59, bosUyari: true, bosDk: 20, hedef: 3000, molaAralik: 2, molaSure: 20, kiraTip: 'yok', kiraTutar: 0, nav: 'google', tema: 'oto', sesli: true, ekranAcik: true };
 let S;
 try { S = JSON.parse(localStorage.getItem(ANAHTAR)) || {}; } catch (e) { S = {}; }
 const eskiGece = S.ayar && !S.ayar.vardiyaBas && S.ayar.vardiyaTip === 'gece';
@@ -12,6 +12,7 @@ S.ayar = Object.assign({}, VARSAYILAN_AYAR, S.ayar || {});
 if (eskiGece) { S.ayar.vardiyaBas = '20:00'; S.ayar.vardiyaBit = '08:00'; }
 for (const k of ['vardiyalar', 'seferler', 'giderler', 'etkinlikler', 'ozel']) S[k] = S[k] || [];
 S.bildirildi = S.bildirildi || {};
+S.bekleme = S.bekleme || {};
 S.aktifVardiya = S.aktifVardiya || null; // id
 S.acikSefer = S.acikSefer || null;       // id
 let kayitZaman = null;
@@ -90,6 +91,7 @@ function konumGuncelle(p) {
         sonIyi = { lat, lng, t: p.timestamp };
       }
     } else sonIyi = { lat, lng, t: p.timestamp };
+    beklemeTakip(lat, lng);
   }
   oneriCiz();
 }
@@ -157,49 +159,101 @@ function gecmisSayi(lat, lng, saat) {
   return n;
 }
 let havaDurum = null;
+const ortalama = (once, liste, k = 3) => (once * k + liste.reduce((t, x) => t + x, 0)) / (k + liste.length);
+const anahtarN = n => n.id || n.ad;
+function yhtYaklasan(ad, t) {
+  const v = YHT_VARIS[ad]; if (!v) return null;
+  const kay = v.kaynak ? YHT_VARIS[v.kaynak] : v, d = new Date(t);
+  let en = null;
+  for (const h of kay.saatler) {
+    const [a, b] = h.split(':').map(Number);
+    const z = new Date(d); z.setHours(a, b + v.fark, 0, 0);
+    const fark = (z - d) / DK;
+    if (fark >= -10 && fark <= 50 && (en == null || Math.abs(fark) < Math.abs(en.fark))) en = { fark: Math.round(fark), saat: hhmm(z) };
+  }
+  return en;
+}
+function ozelGun(t) { return OZEL_GUNLER.filter(g => t >= Date.parse(g.bas) && t <= Date.parse(g.bit)); }
+function camiAktif(t) { const d = new Date(t), dk = d.getHours() * 60 + d.getMinutes(); return d.getDay() === 5 && dk >= 12 * 60 + 15 && dk <= 14 * 60 + 30; }
+// Bir noktanın senin verinden istatistikleri
+function noktaVerisi(n) {
+  const ucret = [], surus = [];
+  for (const s of S.seferler) {
+    if (!s.pLat || !s.ucret || !s.s) continue;
+    if (mesafe(n.lat, n.lng, s.pLat, s.pLng) > 1200) continue;
+    ucret.push(s.ucret); surus.push((s.s - s.b) / DK);
+  }
+  return { ucret, surus, bekleme: (S.bekleme && S.bekleme[anahtarN(n)]) || [] };
+}
 function oneriler() {
   const t = Date.now(), saat = new Date(t).getHours();
   const yaka = $('#yakaSec').value;
+  const gunler = ozelGun(t), yagmur = havaDurum && havaDurum.yagmur;
+  const benimYaka = konum ? yakaBul(konum.lat, konum.lng) : null;
+  const yogun = [7, 8, 9, 17, 18, 19].includes(saat) && ![0, 6].includes(new Date(t).getDay());
+  const v = vardiya(), sonSaat = v && S.ayar.teslimLat && (t - v.bas) >= (S.ayar.vardiyaSaat - 1) * SAAT;
   const liste = [];
+  const ekle = (n, w, w2, ek = {}) => {
+    const once = ONCELIK[n.k] || ONCELIK.ozel, veri = noktaVerisi(n), neden = [];
+    let beklemeOnce = once.bekleme * ({ 1: 1.7, 2: 1, 3: 0.6 }[Math.min(3, Math.max(1, Math.round(w)))] || 1);
+    if (yagmur) { beklemeOnce *= 0.7; neden.push('yağmur, talep yüksek'); }
+    if (ek.beklemeSabit) beklemeOnce = ek.beklemeSabit;
+    const bekleme = ortalama(beklemeOnce, veri.bekleme);
+    const ucret = ortalama(once.ucret, veri.ucret), surus = ortalama(once.surus, veri.surus);
+    const km = konum ? mesafe(konum.lat, konum.lng, n.lat, n.lng) / 1000 : null;
+    const nYaka = n.y === 'A' || n.y === 'N' ? n.y : yakaBul(n.lat, n.lng);
+    const kopru = benimYaka && nYaka !== benimYaka;
+    const yolKm = km == null ? 0 : km <= 5 ? km / 20 * 60 * 1.3 : 5 / 20 * 60 * 1.3 + (km - 5) / 38 * 60 * 1.25;
+    const yol = km == null ? 0 : yolKm + (kopru ? (yogun ? 35 : 20) : 0);
+    const gecis = kopru ? (+S.ayar.gecisUcreti || 0) : 0;
+    let saatlik = Math.max(0, ucret - gecis) / ((yol + bekleme + surus) / 60);
+    let yon = null;
+    if (sonSaat && km != null) {
+      const ev = mesafe(S.ayar.teslimLat, S.ayar.teslimLng, n.lat, n.lng), benEv = mesafe(S.ayar.teslimLat, S.ayar.teslimLng, konum.lat, konum.lng);
+      if (ev < benEv * 0.7) { saatlik *= 1.25; yon = 'teslim yönünde'; } else if (ev > benEv * 1.2) saatlik *= 0.75;
+    }
+    if (ek.neden) neden.unshift(...ek.neden);
+    if (veri.ucret.length) neden.push(`senin ${veri.ucret.length} seferin, ort. ${tl(ortalama(once.ucret, veri.ucret, 0.0001))}`);
+    liste.push({ n, w, w2, km, yol, kopru, gecis, bekleme, ucret, saatlik, neden, yon, ...ek });
+  };
   for (const n of [...NOKTALAR, ...S.ozel]) {
-    if (yaka !== 'hepsi' && n.y !== yaka && n.y !== 'X') continue;
-    const w = agirlik(n.k, t), w2 = agirlik(n.k, t + SAAT);
-    const gecmis = gecmisSayi(n.lat, n.lng, saat);
-    const temel = w + w2 * 0.3 + Math.min(1.5, gecmis * 0.25);
-    if (temel < 1) continue;
-    liste.push({ n, w, w2, gecmis, temel });
+    if (yaka !== 'hepsi' && n.y !== yaka && n.y !== 'X' && yakaBul(n.lat, n.lng) !== yaka) continue;
+    let w = agirlik(n.k, t), w2 = agirlik(n.k, t + SAAT);
+    const ek = { neden: [] };
+    const yht = n.k === 'tren' ? yhtYaklasan(n.ad, t) : null;
+    if (yht) { w = 3; ek.beklemeSabit = Math.max(5, yht.fark + 5); ek.neden.push(yht.fark >= 0 ? `YHT inişi ${yht.saat} (yaklaşık)` : `YHT ${-yht.fark} dk önce indi`); }
+    if (n.k === 'cami' && camiAktif(t)) { w = 3; ek.neden.push('Cuma namazı çıkışı'); }
+    for (const g of gunler) { const e = g.etki[n.k]; if (e) { w = Math.min(3, Math.max(w, 1) * e); ek.neden.push(g.ad); } }
+    if (w < 1 && w2 < 2) continue;
+    ekle(n, Math.max(w, 0.6), w2, ek);
   }
   for (const e of aktifEtkinlikler(t)) {
     const m = MEKANLAR.find(x => x.ad === e.mekan); if (!m) continue;
     const kalan = Math.round((e.bitis - t) / DK);
-    liste.push({ n: { ad: (e.ad || 'Etkinlik') + ' — ' + m.ad, k: 'etkinlik', lat: m.lat, lng: m.lng }, w: 3, w2: 3, gecmis: 0, temel: 4.5, kalan });
+    ekle({ ad: (e.ad || 'Etkinlik') + ' — ' + m.ad, k: 'etkinlik', lat: m.lat, lng: m.lng }, 3, 3, { kalan, beklemeSabit: Math.max(8, kalan + 5), neden: [kalan > 0 ? `${kalan} dk sonra bitiyor` : 'çıkış başladı'] });
   }
-  for (const o of liste) {
-    o.km = konum ? mesafe(konum.lat, konum.lng, o.n.lat, o.n.lng) / 1000 : null;
-    o.puan = o.temel / (o.km == null ? 1 : 1 + o.km / 5);
-  }
-  return liste.sort((a, b) => b.puan - a.puan);
+  return liste.sort((a, b) => b.saatlik - a.saatlik);
 }
 function oneriCiz() {
   const l = oneriler();
   const yagmur = havaDurum && havaDurum.yagmur;
-  $('#oneriBaslik').textContent = (yagmur ? '🌧 Yağmur: talep yüksek · ' : '') + 'Şimdi nereye? (' + hhmm(Date.now()) + ')';
+  $('#oneriBaslik').textContent = (yagmur ? 'Yağmur: talep yüksek · ' : '') + 'Şimdi nereye? (' + hhmm(Date.now()) + ')';
   $('#oneriListe').innerHTML = l.slice(0, 8).map((o, i) => {
     const p = PROFIL[o.n.k];
-    const trend = o.kalan != null ? (o.kalan > 0 ? `${o.kalan} dk sonra bitiyor` : 'çıkış başladı') : o.w2 > o.w ? '↑ yükseliyor' : o.w2 < o.w ? '↓ düşüyor' : '';
-    const bars = [1, 2, 3].map(j => `<i class="${o.w >= j ? 'd' : ''}"></i>`).join('');
-    const bilgi = [o.km != null ? o.km.toFixed(1) + ' km' : null, p ? p.ad : 'Etkinlik', trend, o.gecmis ? `senin ${o.gecmis} seferin` : null].filter(Boolean).join(' · ');
+    const trend = o.kalan != null || o.neden.length ? '' : o.w2 > o.w ? '↑ yükseliyor' : o.w2 < o.w ? '↓ düşüyor' : '';
+    const bars = [1, 2, 3].map(j => `<i class="${o.w >= j - 0.2 ? 'd' : ''}"></i>`).join('');
+    const yolYazi = o.km != null ? `${o.km.toFixed(1)} km · ${Math.round(o.yol)} dk yol${o.kopru ? ` (köprü${o.gecis ? ', ' + tl(o.gecis) : ''})` : ''}` : (p ? p.ad : 'Etkinlik');
+    const neden = [...o.neden, o.yon, trend].filter(Boolean);
     return `<li><div class="ad"><span class="puan">${bars}</span>${esc(o.n.ad)}${o.kalan != null ? '<span class="etiket">Etkinlik</span>' : ''}</div>
       <button class="git" data-git="${i}">Git</button>
-      <div class="bilgi">${esc(bilgi)}${i === 0 && p ? '<br>' + esc(p.not) : ''}</div></li>`;
+      <div class="bilgi"><span class="saatlik">≈ ${tl(o.saatlik)}/saat</span> · ~${Math.round(o.bekleme)} dk bekleme · ort. ${tl(o.ucret)}<br>${esc(yolYazi)}${neden.length ? ' · ' + esc(neden.join(' · ')) : ''}</div></li>`;
   }).join('') || '<li><div class="bilgi">Bu saatte öne çıkan nokta yok. Yaka seçimini "İki yaka" yapmayı dene.</div></li>';
   sonListe = l.slice(0, 8);
-  // harita işaretleri
   noktaKatman.clearLayers();
   for (const o of l) {
-    const r = 6 + o.w * 3;
-    L.circleMarker([o.n.lat, o.n.lng], { radius: r, color: '#111', weight: 2, fillColor: o.kalan != null ? '#d92d20' : '#ffc300', fillOpacity: 0.35 + o.w * 0.2 })
-      .bindPopup(`<b>${esc(o.n.ad)}</b><br>${esc(PROFIL[o.n.k] ? PROFIL[o.n.k].not : 'Etkinlik çıkışı')}<br><button data-gitk="${o.n.lat},${o.n.lng}" style="margin-top:6px;padding:8px 16px;background:#ffc300;border:0;border-radius:8px;font-weight:800">Git</button>${o.n.k === 'ozel' || S.ozel.includes(o.n) ? ` <button data-sil="${esc(o.n.id)}" style="padding:8px 12px;border:0;border-radius:8px">Sil</button>` : ''}`)
+    const r = 6 + Math.min(3, o.w) * 3;
+    L.circleMarker([o.n.lat, o.n.lng], { radius: r, color: '#111', weight: 2, fillColor: o.kalan != null ? '#d92d20' : '#ffc300', fillOpacity: 0.35 + Math.min(3, o.w) * 0.2 })
+      .bindPopup(`<b>${esc(o.n.ad)}</b><br>≈ ${tl(o.saatlik)}/saat · ~${Math.round(o.bekleme)} dk bekleme<br>${esc([...(o.neden || []), PROFIL[o.n.k] ? PROFIL[o.n.k].not : ''].filter(Boolean).join(' · '))}<br><button data-gitk="${o.n.lat},${o.n.lng}" style="margin-top:6px;padding:8px 16px;background:#ffc300;border:0;border-radius:8px;font-weight:800">Git</button>${o.n.k === 'ozel' || S.ozel.includes(o.n) ? ` <button data-sil="${esc(o.n.id)}" style="padding:8px 12px;border:0;border-radius:8px">Sil</button>` : ''}`)
       .addTo(noktaKatman);
   }
 }
@@ -279,6 +333,7 @@ function yolcuBindi() {
   const v = vardiya();
   if (molada(v)) v.molalar[v.molalar.length - 1].s = Date.now();
   const s = { id: id(), b: Date.now(), s: null, km: 0, pLat: konum ? konum.lat : null, pLng: konum ? konum.lng : null };
+  beklemeKaydet(s);
   S.seferler.push(s); S.acikSefer = s.id; kaydet(true);
   toast('Müşteri bindi ' + hhmm(s.b)); ciz();
 }
@@ -352,6 +407,13 @@ function kontrol() {
         bildir('Mola zamanı', `${sure(gecen)}dır aralıksız çalışıyorsun. ${S.ayar.molaSure} dakika dinlen.`, 'mola' + v.id + '-' + v.molalar.length + '-' + blok);
       }
     }
+    if (!m && !acikSefer() && S.ayar.bosUyari !== false) {
+      const bosBas = bostaBaslangic(v), bosDk = (+S.ayar.bosDk || 20) * DK;
+      if (t - bosBas >= bosDk) {
+        const o = oneriler()[0];
+        if (o) bildir(`${Math.round((t - bosBas) / DK)} dakikadır boştasın`, `En iyi seçenek: ${o.n.ad}${o.km != null ? ', ' + o.km.toFixed(1) + ' km' : ''}, saatte yaklaşık ${tl(o.saatlik)}.`, 'bos' + bosBas + '-' + Math.floor((t - bosBas - bosDk) / (30 * DK)));
+      }
+    }
     const calisilan = t - v.bas, top = S.ayar.vardiyaSaat * SAAT;
     const b = brut(seferlerVardiya(v));
     if (calisilan >= top / 2 && S.ayar.hedef > 0 && b < S.ayar.hedef * 0.4) {
@@ -371,6 +433,46 @@ function kontrol() {
   ciz();
 }
 setInterval(kontrol, 20000);
+
+
+// ---------- Bekleme öğrenme ve boşta kalma ----------
+function enYakinNokta(lat, lng, sinir) {
+  let en = null, ed = sinir;
+  for (const n of [...NOKTALAR, ...S.ozel]) { const d = mesafe(lat, lng, n.lat, n.lng); if (d < ed) { ed = d; en = n; } }
+  return en;
+}
+function beklemeTakip(lat, lng) {
+  const v = vardiya();
+  if (!v || molada(v) || acikSefer()) return;
+  const n = enYakinNokta(lat, lng, 300);
+  if (n) {
+    const k = n.id || n.ad;
+    if (!S.bekliyor || S.bekliyor.id !== k) { S.bekliyor = { id: k, t: Date.now(), lat: n.lat, lng: n.lng }; kaydet(); }
+  } else if (S.bekliyor && mesafe(lat, lng, S.bekliyor.lat, S.bekliyor.lng) > 800) { delete S.bekliyor; kaydet(); }
+}
+function beklemeKaydet(s) {
+  const b = S.bekliyor;
+  if (b && s.pLat && mesafe(s.pLat, s.pLng, b.lat, b.lng) < 1000 && Date.now() - b.t < 3 * SAAT) {
+    const dk = Math.max(1, Math.round((Date.now() - b.t) / DK));
+    (S.bekleme[b.id] = S.bekleme[b.id] || []).push(dk);
+    if (S.bekleme[b.id].length > 20) S.bekleme[b.id].shift();
+  }
+  delete S.bekliyor;
+}
+function bostaBaslangic(v) {
+  let t = v.bas;
+  for (const s of S.seferler) if (s.s && s.s > t && s.b >= v.bas) t = s.s;
+  for (const m of v.molalar) if (m.s && m.s > t) t = m.s;
+  return t;
+}
+function teslimNoktasiYaz() {
+  const e = $('#teslimYazi'); if (!e) return;
+  e.textContent = S.ayar.teslimLat ? `Kayıtlı (${S.ayar.teslimLat.toFixed(4)}, ${S.ayar.teslimLng.toFixed(4)}). Vardiyanın son saatinde bu yöne doğru işler öne çıkar.` : 'Kayıtlı değil. Aracı teslim alınca otomatik kaydedilir ya da aşağıdan şimdi kaydedebilirsin.';
+}
+function teslimNoktasiAyarla(lat, lng, sessiz) {
+  S.ayar.teslimLat = lat; S.ayar.teslimLng = lng; kaydet(true); teslimNoktasiYaz();
+  if (!sessiz) toast('Teslim noktası kaydedildi');
+}
 
 // ---------- Ses ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -628,7 +730,9 @@ $('#btnCsv').onclick = () => {
 
 // ---------- Başlat ----------
 if (S.ayar.yaka) $('#yakaSec').value = S.ayar.yaka;
-temaUygula(); ayarDoldur(); etkinlikCiz(); oneriCiz(); ciz();
+temaUygula(); ayarDoldur(); etkinlikCiz(); oneriCiz(); ciz(); teslimNoktasiYaz();
+$('#btnTeslimKaydet').onclick = () => konum ? teslimNoktasiAyarla(konum.lat, konum.lng) : toast('Konum bekleniyor…');
+$('#btnTeslimSil').onclick = () => { delete S.ayar.teslimLat; delete S.ayar.teslimLng; kaydet(true); teslimNoktasiYaz(); toast('Teslim noktası silindi'); };
 setInterval(oneriCiz, 5 * DK);
 
 // ---------- Dış bağlantı ----------
@@ -636,7 +740,7 @@ function kanca(ad, ...a) { try { const f = R.kancalar[ad]; if (f) return f(...a)
 let basladi = false;
 Object.assign(R, {
   baslat() { if (basladi) { harita.invalidateSize(); return; } basladi = true; konumBaslat(); havaGetir(); ekranKilidi(); setTimeout(() => harita.invalidateSize(), 100); },
-  vardiyaBaslat, vardiyaBitir, vardiya, acikSefer, gorunum, ciz,
+  vardiyaBaslat, vardiyaBitir, vardiya, acikSefer, gorunum, ciz, konum: () => konum, teslimNoktasiAyarla, oneriler,
   durum: () => S, kaydet,
   birlestir(seferler, giderler) {
     const sid = new Set(S.seferler.map(x => x.id)), gid = new Set(S.giderler.map(x => x.id));

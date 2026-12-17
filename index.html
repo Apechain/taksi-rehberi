@@ -10,10 +10,10 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="lib/leaflet.css?v=2026.12.18-8">
-<link rel="stylesheet" href="app.css?v=2026.12.18-8">
-<link rel="stylesheet" href="yonetim.css?v=2026.12.18-8">
-<link rel="stylesheet" href="tema.css?v=2026.12.18-8">
+<link rel="stylesheet" href="lib/leaflet.css?v=2026.12.18-9">
+<link rel="stylesheet" href="app.css?v=2026.12.18-9">
+<link rel="stylesheet" href="yonetim.css?v=2026.12.18-9">
+<link rel="stylesheet" href="tema.css?v=2026.12.18-9">
 </head>
 <body data-ekran="yukleniyor">
 
@@ -178,10 +178,18 @@
         <select name="nav"><option value="google">Google Haritalar</option><option value="yandex">Yandex Navigasyon</option><option value="waze">Waze</option></select></label>
       <label>Tema
         <select name="tema"><option value="oto">Otomatik (gece koyu)</option><option value="koyu">Hep koyu</option><option value="acik">Hep açık</option></select></label>
+      <label class="tik"><input name="bosUyari" type="checkbox"> Boşta kalınca en iyi noktayı söyle</label>
+      <label>Kaç dakika boşta kalınca? <input name="bosDk" type="number" min="5" max="120" inputmode="numeric"></label>
+      <label>Karşı yakaya boş geçiş ücreti (₺) <input name="gecisUcreti" type="number" min="0" inputmode="numeric"></label>
       <label class="tik"><input name="sesli" type="checkbox"> Hatırlatmaları sesli oku</label>
       <label class="tik"><input name="ekranAcik" type="checkbox"> Vardiyada ekranı açık tut</label>
       <button class="orta sari" type="submit">Kaydet</button>
     </form>
+    <h3>Teslim noktası</h3>
+    <div class="kart">
+      <p class="ipucu" id="teslimYazi"></p>
+      <div class="ikili"><button id="btnTeslimKaydet" class="orta" type="button">Buranın konumunu kaydet</button><button id="btnTeslimSil" class="orta cizgili" type="button">Sil</button></div>
+    </div>
     <button id="btnBildirim" class="orta cizgili">Bildirimlere izin ver</button>
     <h3>Yedek</h3>
     <div class="ikili">
@@ -246,19 +254,19 @@
 <div id="rapor"></div>
 <div id="toast" role="status"></div>
 
-<script src="lib/supabase.js?v=2026.12.18-8"></script>
-<script src="lib/qrcode.js?v=2026.12.18-8"></script>
-<script src="lib/jszip.min.js?v=2026.12.18-8"></script>
-<script src="lib/leaflet.js?v=2026.12.18-8"></script>
-<script src="lib/leaflet-heat.js?v=2026.12.18-8"></script>
-<script src="js/ikon.js?v=2026.12.18-8"></script>
-<script src="data.js?v=2026.12.18-8"></script>
-<script src="js/ayar.js?v=2026.12.18-8"></script>
-<script src="js/cekirdek.js?v=2026.12.18-8"></script>
-<script src="js/rapor.js?v=2026.12.18-8"></script>
-<script src="app.js?v=2026.12.18-8"></script>
-<script src="js/sofor.js?v=2026.12.18-8"></script>
-<script src="js/sahip.js?v=2026.12.18-8"></script>
-<script src="js/ana.js?v=2026.12.18-8"></script>
+<script src="lib/supabase.js?v=2026.12.18-9"></script>
+<script src="lib/qrcode.js?v=2026.12.18-9"></script>
+<script src="lib/jszip.min.js?v=2026.12.18-9"></script>
+<script src="lib/leaflet.js?v=2026.12.18-9"></script>
+<script src="lib/leaflet-heat.js?v=2026.12.18-9"></script>
+<script src="js/ikon.js?v=2026.12.18-9"></script>
+<script src="data.js?v=2026.12.18-9"></script>
+<script src="js/ayar.js?v=2026.12.18-9"></script>
+<script src="js/cekirdek.js?v=2026.12.18-9"></script>
+<script src="js/rapor.js?v=2026.12.18-9"></script>
+<script src="app.js?v=2026.12.18-9"></script>
+<script src="js/sofor.js?v=2026.12.18-9"></script>
+<script src="js/sahip.js?v=2026.12.18-9"></script>
+<script src="js/ana.js?v=2026.12.18-9"></script>
 </body>
 </html>

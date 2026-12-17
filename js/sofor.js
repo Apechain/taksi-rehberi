@@ -118,6 +118,8 @@ window.Sofor = (() => {
       localStorage.setItem('sunucuVardiya', id);
       await T.kuyrugaEkle({ tablo: 'vardiyalar', tur: 'insert', fotolar, veri: { id, arac_id: bag.arac_id, sofor_id: uid(), baslangic: zaman, bas_km: v.km, bas_yakit: +v.yakit, bas_fotolar: fotolar, bas_kontrol: v.kontrol, bas_not: v.not || null } });
       R.vardiyaBaslat();
+      const k = R.konum && R.konum();
+      if (k && !R.durum().ayar.teslimLat) { R.teslimNoktasiAyarla(k.lat, k.lng, true); toast('Bu konum teslim noktası olarak kaydedildi'); }
       const eksik = DEVIR_KONTROL.filter(([k]) => !v.kontrol[k]).map(([, y]) => y);
       if (eksik.length) toast('Eksik işaretlendi: ' + eksik.join(', '));
     } else {

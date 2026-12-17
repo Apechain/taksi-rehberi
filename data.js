@@ -80,3 +80,64 @@ const MEKANLAR = [
 const GIDER_TURLERI = ['Yakıt', 'HGS', 'Yemek', 'Köprü / otoyol', 'Yıkama', 'Kira', 'Diğer'];
 const SAHIP_GIDER_TURLERI = ['Bakım', 'Lastik', 'Yedek parça', 'Kaza / onarım', 'Sigorta', 'Kasko', 'Muayene', 'Vergi / harç', 'Diğer'];
 const DEVIR_KONTROL = [['temiz', 'Araç temiz'], ['tup', 'Yangın tüpü yerinde'], ['stepne', 'Stepne ve kriko yerinde'], ['ilkyardim', 'İlk yardım çantası yerinde'], ['ruhsat', 'Ruhsat araçta'], ['taksimetre', 'Taksimetre çalışıyor']];
+
+// ---------- Akıllı öneri verileri ----------
+// Kategori başına varsayılanlar: ortalama bekleme (dk), ortalama ücret (₺), ortalama yolculuk (dk).
+// Şoförün kendi seferleri geldikçe bunların yerini kendi verisi alır.
+const ONCELIK = {
+  otogar:     { bekleme: 20, ucret: 450, surus: 25 },
+  havalimani: { bekleme: 70, ucret: 1500, surus: 55 },
+  plaza:      { bekleme: 15, ucret: 420, surus: 25 },
+  gece:       { bekleme: 10, ucret: 480, surus: 22 },
+  avm:        { bekleme: 15, ucret: 380, surus: 20 },
+  hastane:    { bekleme: 15, ucret: 330, surus: 18 },
+  turist:     { bekleme: 15, ucret: 600, surus: 30 },
+  iskele:     { bekleme: 10, ucret: 300, surus: 15 },
+  adliye:     { bekleme: 15, ucret: 380, surus: 20 },
+  tren:       { bekleme: 20, ucret: 500, surus: 25 },
+  cami:       { bekleme: 10, ucret: 330, surus: 18 },
+  ozel:       { bekleme: 15, ucret: 400, surus: 20 },
+  etkinlik:   { bekleme: 10, ucret: 450, surus: 25 },
+};
+PROFIL.cami = { ad: 'Cami', wd: '000000000000000000000000', we: '000000000000000000000000', not: 'Cuma namazı ve bayram namazı çıkışı' };
+NOKTALAR.push(
+  { ad: 'Süleymaniye Camii', k: 'cami', y: 'A', lat: 41.0162, lng: 28.9639 },
+  { ad: 'Sultanahmet Camii', k: 'cami', y: 'A', lat: 41.0054, lng: 28.9768 },
+  { ad: 'Fatih Camii', k: 'cami', y: 'A', lat: 41.0197, lng: 28.9497 },
+  { ad: 'Eyüp Sultan Camii', k: 'cami', y: 'A', lat: 41.0477, lng: 28.9339 },
+  { ad: 'Büyük Çamlıca Camii', k: 'cami', y: 'N', lat: 41.0275, lng: 29.0697 },
+  { ad: 'Bostancı Garı', k: 'tren', y: 'N', lat: 40.9505, lng: 29.0948 },
+);
+
+// Söğütlüçeşme'ye yaklaşık YHT varışları (TCDD tarifesinden, Ekim 2026; değişebilir).
+// Pendik ve Bostancı için varış birkaç dakika önce kabul edilir.
+const YHT_VARIS = {
+  'Söğütlüçeşme Garı': { fark: 0, saatler: ['06:26', '10:07', '10:51', '11:21', '12:01', '13:16', '13:40', '13:59', '15:21', '16:26', '17:06', '17:36', '18:42', '22:58', '23:58'] },
+  'Bostancı Garı': { fark: -8, kaynak: 'Söğütlüçeşme Garı' },
+  'Pendik Garı (YHT)': { fark: -20, kaynak: 'Söğütlüçeşme Garı' },
+};
+
+// Özel günler: yolculuk yoğunluğu (otogar, havalimanı, gar) artar.
+const OZEL_GUNLER = [
+  { bas: '2026-12-31T18:00', bit: '2027-01-01T05:00', ad: 'Yılbaşı gecesi', etki: { gece: 1.8, turist: 1.4, avm: 1.3 } },
+  { bas: '2027-01-22T12:00', bit: '2027-01-24T23:59', ad: 'Yarıyıl tatili başlıyor', etki: { otogar: 1.6, havalimani: 1.4, tren: 1.4 } },
+  { bas: '2027-02-05T12:00', bit: '2027-02-07T23:59', ad: 'Tatil dönüşü', etki: { otogar: 1.6, havalimani: 1.4, tren: 1.4 } },
+  { bas: '2027-03-05T12:00', bit: '2027-03-08T23:59', ad: 'Ramazan Bayramı öncesi', etki: { otogar: 1.8, havalimani: 1.5, tren: 1.5 } },
+  { bas: '2027-03-09T06:30', bit: '2027-03-09T09:30', ad: 'Bayram namazı', etki: { cami: 3 } },
+  { bas: '2027-03-11T12:00', bit: '2027-03-14T23:59', ad: 'Bayram dönüşü', etki: { otogar: 1.7, havalimani: 1.5, tren: 1.5 } },
+  { bas: '2027-05-13T12:00', bit: '2027-05-15T23:59', ad: 'Kurban Bayramı öncesi', etki: { otogar: 1.8, havalimani: 1.5, tren: 1.5 } },
+  { bas: '2027-05-16T06:00', bit: '2027-05-16T09:00', ad: 'Bayram namazı', etki: { cami: 3 } },
+  { bas: '2027-05-19T12:00', bit: '2027-05-23T23:59', ad: 'Bayram dönüşü', etki: { otogar: 1.7, havalimani: 1.5, tren: 1.5 } },
+];
+
+// Boğazın kabaca hattı (enlem → boylam). Doğusu Anadolu yakası.
+const BOGAZ = [[40.90, 28.99], [41.00, 28.995], [41.03, 29.01], [41.045, 29.03], [41.08, 29.055], [41.12, 29.07], [41.17, 29.075], [41.25, 29.12]];
+function yakaBul(lat, lng) {
+  let s = BOGAZ[0][1];
+  for (let i = 1; i < BOGAZ.length; i++) {
+    const [a1, b1] = BOGAZ[i - 1], [a2, b2] = BOGAZ[i];
+    if (lat <= a2) { s = b1 + (b2 - b1) * Math.max(0, Math.min(1, (lat - a1) / (a2 - a1))); break; }
+    s = b2;
+  }
+  return lng > s ? 'N' : 'A';
+}
