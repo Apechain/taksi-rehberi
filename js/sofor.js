@@ -105,7 +105,7 @@ window.Sofor = (() => {
         { ad: 'kontrol', etiket: 'Kontrol listesi', tur: 'cokluonay', secenekler: DEVIR_KONTROL },
         { ad: 'not', etiket: 'Hasar ya da not (varsa)', tur: 'yazi' },
       ],
-      kaydet: tur === 'al' ? 'TESLİM ALDIM' : 'TESLİM ETTİM',
+      kaydet: tur === 'al' ? 'Teslim aldım' : 'Teslim ettim',
     });
     if (!v) return;
     if (v.km < kmSon - 5 && !(await T.onayla(`Girdiğin km (${v.km}) son kayıttan (${kmSon}) düşük. Yine de kaydedilsin mi?`))) return;
@@ -180,15 +180,15 @@ window.Sofor = (() => {
       <h3>Kiram</h3>
       <div class="kart">
         <div class="net"><span>Borcum</span><strong class="${borc > 0 ? 'negatif' : ''}">${tl(borc)}</strong><small>Vardiya başı ${tl(bag.kira_tutari)} · ${v.kiralar.length} vardiya · onaylı ödeme ${tl(odenen)}${bekleyen ? ` · onay bekleyen ${tl(bekleyen)}` : ''}</small></div>
-        <button class="orta sari" data-is="odeme">KİRA ÖDEDİM</button>
+        <button class="orta sari" data-is="odeme">${ikon('cuzdan')}<span>Kira ödedim</span></button>
         <ul class="liste">${v.odemeler.slice(0, 8).map(o => `<li><div><strong>${tl(o.tutar)}</strong> <span class="rozet ${o.durum}">${durumYazi(o.durum)}</span><small>${T.tarihSaat(o.tarih)}${o.aciklama ? ' · ' + esc(o.aciklama) : ''}</small></div>${o.durum === 'bekliyor' ? `<button class="sil" data-is="odemeSil" data-id="${o.id}" aria-label="Sil">✕</button>` : ''}</li>`).join('')}</ul>
       </div>
 
       <div class="ikili">
-        <button class="orta kirmiziBtn" data-is="ariza">⚠ ARIZA BİLDİR</button>
-        <button class="orta" data-is="kayip">🎒 KAYIP EŞYA</button>
+        <button class="orta kirmiziBtn" data-is="ariza">${ikon('uyari')}<span>Arıza bildir</span></button>
+        <button class="orta" data-is="kayip">${ikon('canta')}<span>Kayıp eşya</span></button>
       </div>
-      <button class="orta cizgili" data-is="izin">İZİN İSTE</button>
+      <button class="orta cizgili" data-is="izin">${ikon('takvim')}<span>İzin iste</span></button>
 
       ${v.arizalar.length ? `<h3>Arızalar</h3><ul class="liste">${v.arizalar.map(x => `<li><div><strong>${esc(x.aciklama)}</strong> <span class="rozet ${x.durum}">${x.durum === 'acik' ? (x.aciliyet === 'acil' ? 'ACİL · açık' : 'açık') : 'çözüldü'}</span><small>${T.tarihSaat(x.zaman)} · ${esc(ad(x.bildiren))}${x.cozum_notu ? ' · ' + esc(x.cozum_notu) : ''}</small><div class="fotoSatir">${T.fotoHtml(x.fotolar)}</div></div></li>`).join('')}</ul>` : ''}
 
@@ -239,7 +239,7 @@ window.Sofor = (() => {
         await T.kuyrugaEkle({ tablo: 'kira_odemeleri', tur: 'insert', veri: { id: T.uuid(), arac_id: a, sofor_id: uid(), tutar: v.tutar, aciklama: v.aciklama || null } });
         toast('Ödeme bildirildi, sahip onaylayacak');
       } else if (is === 'odemeSil') {
-        if (!(await T.onayla('Bu ödeme bildirimi silinsin mi?', 'SİL'))) return;
+        if (!(await T.onayla('Bu ödeme bildirimi silinsin mi?', 'Sil'))) return;
         await T.kuyrugaEkle({ tablo: 'kira_odemeleri', tur: 'delete', esit: { id } });
       } else if (is === 'ariza') {
         const v = await T.form({ baslik: 'Arıza bildir', aciklama: 'Sahibe hemen bildirilir.', alanlar: [
@@ -272,7 +272,7 @@ window.Sofor = (() => {
         await T.kuyrugaEkle({ tablo: 'izinler', tur: 'insert', veri: { id: T.uuid(), arac_id: a, sofor_id: uid(), bas_tarih: v.bas, bit_tarih: v.bit, aciklama: v.aciklama || null } });
         toast('İzin isteği gönderildi');
       } else if (is === 'izinSil') {
-        if (!(await T.onayla('İzin isteği geri çekilsin mi?', 'GERİ ÇEK'))) return;
+        if (!(await T.onayla('İzin isteği geri çekilsin mi?', 'Geri çek'))) return;
         await T.kuyrugaEkle({ tablo: 'izinler', tur: 'delete', esit: { id } });
       }
       setTimeout(aracCiz, 900);

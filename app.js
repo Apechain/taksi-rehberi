@@ -189,8 +189,8 @@ function oneriCiz() {
     const trend = o.kalan != null ? (o.kalan > 0 ? `${o.kalan} dk sonra bitiyor` : 'çıkış başladı') : o.w2 > o.w ? '↑ yükseliyor' : o.w2 < o.w ? '↓ düşüyor' : '';
     const bars = [1, 2, 3].map(j => `<i class="${o.w >= j ? 'd' : ''}"></i>`).join('');
     const bilgi = [o.km != null ? o.km.toFixed(1) + ' km' : null, p ? p.ad : 'Etkinlik', trend, o.gecmis ? `senin ${o.gecmis} seferin` : null].filter(Boolean).join(' · ');
-    return `<li><div class="ad"><span class="puan">${bars}</span>${esc(o.n.ad)}${o.kalan != null ? '<span class="etiket">ETKİNLİK</span>' : ''}</div>
-      <button class="git" data-git="${i}">GİT</button>
+    return `<li><div class="ad"><span class="puan">${bars}</span>${esc(o.n.ad)}${o.kalan != null ? '<span class="etiket">Etkinlik</span>' : ''}</div>
+      <button class="git" data-git="${i}">Git</button>
       <div class="bilgi">${esc(bilgi)}${i === 0 && p ? '<br>' + esc(p.not) : ''}</div></li>`;
   }).join('') || '<li><div class="bilgi">Bu saatte öne çıkan nokta yok. Yaka seçimini "İki yaka" yapmayı dene.</div></li>';
   sonListe = l.slice(0, 8);
@@ -199,7 +199,7 @@ function oneriCiz() {
   for (const o of l) {
     const r = 6 + o.w * 3;
     L.circleMarker([o.n.lat, o.n.lng], { radius: r, color: '#111', weight: 2, fillColor: o.kalan != null ? '#d92d20' : '#ffc300', fillOpacity: 0.35 + o.w * 0.2 })
-      .bindPopup(`<b>${esc(o.n.ad)}</b><br>${esc(PROFIL[o.n.k] ? PROFIL[o.n.k].not : 'Etkinlik çıkışı')}<br><button data-gitk="${o.n.lat},${o.n.lng}" style="margin-top:6px;padding:8px 16px;background:#ffc300;border:0;border-radius:8px;font-weight:800">GİT</button>${o.n.k === 'ozel' || S.ozel.includes(o.n) ? ` <button data-sil="${esc(o.n.id)}" style="padding:8px 12px;border:0;border-radius:8px">Sil</button>` : ''}`)
+      .bindPopup(`<b>${esc(o.n.ad)}</b><br>${esc(PROFIL[o.n.k] ? PROFIL[o.n.k].not : 'Etkinlik çıkışı')}<br><button data-gitk="${o.n.lat},${o.n.lng}" style="margin-top:6px;padding:8px 16px;background:#ffc300;border:0;border-radius:8px;font-weight:800">Git</button>${o.n.k === 'ozel' || S.ozel.includes(o.n) ? ` <button data-sil="${esc(o.n.id)}" style="padding:8px 12px;border:0;border-radius:8px">Sil</button>` : ''}`)
       .addTo(noktaKatman);
   }
 }
@@ -410,10 +410,10 @@ function komut(m) {
 $('#btnSes').onclick = () => {
   if (!SR) { toast('Bu tarayıcı sesli komutu desteklemiyor. Chrome kullan.'); return; }
   const r = new SR(); r.lang = 'tr-TR'; r.interimResults = false; r.maxAlternatives = 1;
-  const b = $('#btnSes'); b.classList.add('dinliyor'); b.textContent = 'DİNLİYORUM…';
+  const b = $('#btnSes'); b.classList.add('dinliyor'); b.innerHTML = (window.ikon ? ikon('mikrofon') : '') + '<span>Dinliyorum…</span>';
   r.onresult = e => komut(e.results[0][0].transcript);
   r.onerror = e => toast(e.error === 'not-allowed' ? 'Mikrofon izni gerekli' : 'Ses alınamadı, tekrar dene');
-  r.onend = () => { b.classList.remove('dinliyor'); b.textContent = '🎤 SESLE'; };
+  r.onend = () => { b.classList.remove('dinliyor'); b.innerHTML = (window.ikon ? ikon('mikrofon') : '') + '<span>Sesle</span>'; };
   try { r.start(); } catch (e) { r.onend(); }
 };
 
@@ -473,18 +473,21 @@ function ciz() {
     $('#vSure').textContent = v ? `${sure(t - v.bas)} / ${S.ayar.vardiyaSaat} sa` : 'Kapalı';
     const vb = v ? brut(seferlerVardiya(v)) : gun.b;
     $('#vBrut').textContent = tl(vb);
-    $('#vHedefBar').style.width = Math.min(100, S.ayar.hedef ? vb / S.ayar.hedef * 100 : 0) + '%';
-    $('#vHedefYazi').textContent = `Hedef: ${tl(S.ayar.hedef)}` + (S.ayar.hedef > vb ? ` · kalan ${tl(S.ayar.hedef - vb)}` : ' · tamam ✓');
+    const oran = Math.min(1, S.ayar.hedef ? vb / S.ayar.hedef : 0), cevre = 2 * Math.PI * 52;
+    const h = $('#vHalka'); if (h) { h.style.strokeDasharray = cevre; h.style.strokeDashoffset = cevre * (1 - oran); h.classList.toggle('tamam', oran >= 1); }
+    $('#vHedefYazi').textContent = S.ayar.hedef ? (S.ayar.hedef > vb ? `hedefe ${tl(S.ayar.hedef - vb)}` : 'hedef tamam ✓') : '';
     const ls = v ? seferlerVardiya(v) : gun.seferler;
-    $('#vSefer').textContent = ls.length + ' sefer';
-    $('#vKm').textContent = v ? `${(v.kmDolu / 1000).toFixed(1)} / ${(v.kmBos / 1000).toFixed(1)} km` : '—';
-    $('#vMola').textContent = v ? (m ? 'moladasın' : sure(sonMoladanBeri(v))) : '—';
+    $('#vSefer').textContent = ls.length;
+    $('#vKm').textContent = v ? `${(v.kmDolu / 1000).toFixed(0)} / ${(v.kmBos / 1000).toFixed(0)}` : '—';
+    $('#vMola').textContent = v ? (m ? 'molada' : sure(sonMoladanBeri(v))) : '—';
+    const ik = (n, y) => (window.ikon ? ikon(n) : '') + `<span>${y}</span>`;
     const by = $('#btnYolcu');
-    by.textContent = s ? `MÜŞTERİ İNDİ (${sure(t - s.b)})` : 'MÜŞTERİ BİNDİ';
+    by.innerHTML = s ? ik('onay', `Müşteri indi <small>${sure(t - s.b)}</small>`) : ik('yolcu', 'Müşteri bindi');
     by.classList.toggle('dolu', !!s); by.classList.toggle('sari', !s);
     const bm = $('#btnMola');
-    bm.textContent = m ? 'MOLAYI BİTİR' : 'MOLA BAŞLAT'; bm.classList.toggle('aktifMola', !!m);
-    $('#btnVardiya').textContent = R.devirModu ? (v ? 'ARACI TESLİM ET' : 'ARACI TESLİM AL') : (v ? 'VARDİYAYI BİTİR' : 'VARDİYA BAŞLAT');
+    bm.innerHTML = ik('kahve', m ? 'Molayı bitir' : 'Mola'); bm.classList.toggle('aktifMola', !!m);
+    if (!$('#btnSes').classList.contains('dinliyor')) $('#btnSes').innerHTML = ik('mikrofon', 'Sesle');
+    $('#btnVardiya').innerHTML = ik('anahtar2', R.devirModu ? (v ? 'Aracı teslim et' : 'Aracı teslim al') : (v ? 'Vardiyayı bitir' : 'Vardiya başlat'));
     $('#seferListe').innerHTML = ls.slice().reverse().map(x => `<li><div><strong>${tl(x.ucret)}</strong> · ${esc(x.odeme || '')}<small>${hhmm(x.b)}–${hhmm(x.s)} · ${((x.km || 0) / 1000).toFixed(1)} km · ${esc(bolgeAdi(x))}</small></div><button class="sil" data-silsefer="${x.id}" aria-label="Sil">✕</button></li>`).join('') || '<li class="ipucu">Henüz sefer yok.</li>';
   }
   if (aktifGorunum === 'kazanc') kazancCiz();

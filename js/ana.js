@@ -18,7 +18,7 @@ $('#girisSekme').addEventListener('click', e => {
   const f = $('#girisForm');
   f.elements.ad.hidden = girisModu !== 'kayit'; f.elements.ad.required = girisModu === 'kayit';
   f.elements.sifre.autocomplete = girisModu === 'kayit' ? 'new-password' : 'current-password';
-  $('#girisBtn').textContent = girisModu === 'kayit' ? 'HESAP AÇ' : 'GİRİŞ YAP';
+  $('#girisBtn').textContent = girisModu === 'kayit' ? 'Hesap aç' : 'Giriş yap';
 });
 $('#girisForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -39,7 +39,7 @@ $('#girisForm').addEventListener('submit', async e => {
   } finally { btn.disabled = false; }
 });
 $('#sifremiUnuttum').onclick = async () => {
-  const v = await T.form({ baslik: 'Şifre sıfırla', aciklama: 'E-postana şifre yenileme bağlantısı göndereceğim.', alanlar: [{ ad: 'eposta', etiket: 'E-posta', tur: 'eposta', zorunlu: true, deger: $('#girisForm').elements.eposta.value }], kaydet: 'GÖNDER' });
+  const v = await T.form({ baslik: 'Şifre sıfırla', aciklama: 'E-postana şifre yenileme bağlantısı göndereceğim.', alanlar: [{ ad: 'eposta', etiket: 'E-posta', tur: 'eposta', zorunlu: true, deger: $('#girisForm').elements.eposta.value }], kaydet: 'Gönder' });
   if (!v) return;
   const { error } = await sb.auth.resetPasswordForEmail(v.eposta, { redirectTo: location.origin + location.pathname });
   if (error) hata(error); else toast('Bağlantı gönderildi, e-postanı kontrol et');
@@ -102,9 +102,9 @@ window.Ana = { rolleriYukle, acilis, modAc, roller: () => roller };
 document.querySelectorAll('.modDegistir').forEach(b => b.onclick = () => modAc(document.body.dataset.ekran === 'sahip' ? 'sofor' : 'sahip'));
 document.addEventListener('click', async e => {
   if (!e.target.closest('.cikisBtn')) return;
-  if (!(await T.onayla('Çıkış yapılsın mı?', 'ÇIKIŞ YAP'))) return;
+  if (!(await T.onayla('Çıkış yapılsın mı?', 'Çıkış yap'))) return;
   const n = await T.kuyrukSayisi();
-  if (n && !(await T.onayla(`${n} kayıt henüz sunucuya gönderilmedi. Çıkarsan kaybolabilir. Yine de çık?`, 'YİNE DE ÇIK'))) return;
+  if (n && !(await T.onayla(`${n} kayıt henüz sunucuya gönderilmedi. Çıkarsan kaybolabilir. Yine de çık?`, 'Yine de çık'))) return;
   localStorage.removeItem('mod');
   await sb.auth.signOut(); location.reload();
 });
@@ -119,12 +119,12 @@ async function aracEkleForm() {
     { ad: 'muayene_tarihi', etiket: 'Muayene bitiş tarihi', tur: 'tarih' },
     { ad: 'sigorta_tarihi', etiket: 'Trafik sigortası bitiş', tur: 'tarih' },
     { ad: 'kasko_tarihi', etiket: 'Kasko bitiş', tur: 'tarih' },
-  ], kaydet: 'ARACI EKLE' });
+  ], kaydet: 'Aracı ekle' });
   if (!v) return null;
   const veri = { sahip_id: durum.kullanici.id, plaka: v.plaka.toLocaleUpperCase('tr-TR').replace(/\s+/g, ' '), marka: v.marka || null, model: v.model || null, yil: v.yil || null, km_son: v.km_son || 0,
     muayene_tarihi: v.muayene_tarihi || null, sigorta_tarihi: v.sigorta_tarihi || null, kasko_tarihi: v.kasko_tarihi || null };
   const { data, error } = await sb.from('araclar').insert(veri).select().single();
-  if (error) { await T.form({ baslik: 'Araç eklenemedi', aciklama: T.hataMetni(error), alanlar: [], kaydet: 'TAMAM' }); return null; }
+  if (error) { await T.form({ baslik: 'Araç eklenemedi', aciklama: T.hataMetni(error), alanlar: [], kaydet: 'Tamam' }); return null; }
   toast('Araç eklendi: ' + data.plaka);
   return data;
 }
@@ -133,7 +133,7 @@ async function daveteKatilForm() {
     { ad: 'kod', etiket: 'Kod', zorunlu: true, deger: localStorage.getItem('bekleyenDavet') || '' },
     { ad: 'bas', etiket: 'Vardiyan kaçta başlıyor?', tur: 'saat', zorunlu: true },
     { ad: 'bit', etiket: 'Kaçta bitiyor?', tur: 'saat', zorunlu: true },
-  ], kaydet: 'KATIL' });
+  ], kaydet: 'Katıl' });
   if (!v) return false;
   if (!v.bas || !v.bit || v.bas === v.bit) { toast('Vardiyanın başlangıç ve bitiş saatini gir'); return daveteKatilForm(); }
   const { error } = await sb.rpc('davete_katil', { p_kod: v.kod, p_bas: v.bas, p_bit: v.bit });

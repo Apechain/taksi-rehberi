@@ -160,12 +160,12 @@ window.T = (() => {
 
   // ---------- Form penceresi ----------
   // alanlar: [{ad, etiket, tur, secenekler:[[deger,yazi]], zorunlu, deger, ipucu, adim}]
-  function form({ baslik, aciklama, alanlar, kaydet = 'KAYDET', ust = '' }) {
+  function form({ baslik, aciklama, alanlar, kaydet = 'Kaydet', ust = '' }) {
     return new Promise(cozum => {
       const d = document.createElement('dialog'); d.className = 'formDlg';
       d.innerHTML = `<form method="dialog"><h2>${esc(baslik)}</h2>${aciklama ? `<p class="ipucu">${esc(aciklama)}</p>` : ''}${ust}
         ${alanlar.map(a => alanHtml(a)).join('')}
-        <div class="ikili"><button value="tamam" class="orta sari">${esc(kaydet)}</button><button value="iptal" class="orta cizgili" formnovalidate>VAZGEÇ</button></div></form>`;
+        <div class="ikili"><button value="tamam" class="orta sari">${esc(kaydet)}</button><button value="iptal" class="orta cizgili" formnovalidate>Vazgeç</button></div></form>`;
       document.body.appendChild(d);
       fotolariYukle(d);
       d.querySelectorAll('input[type=file]').forEach(inp => inp.addEventListener('change', () => {
@@ -201,12 +201,12 @@ window.T = (() => {
       case 'onay': return `<label class="tik"><input name="${a.ad}" type="checkbox"${dg ? ' checked' : ''}> ${esc(a.etiket)}</label>`;
       case 'cokluonay': return `<fieldset class="kontrol"><legend>${esc(a.etiket)}</legend>${a.secenekler.map(([d, y]) => `<label class="tik"><input type="checkbox" data-grup="${a.ad}" value="${esc(d)}"${a.deger && a.deger[d] ? ' checked' : ''}> ${esc(y)}</label>`).join('')}<input type="hidden" name="${a.ad}"></fieldset>`;
       case 'yakit': return `<label>${et}<select name="${a.ad}"${z}>${[[0, 'Boş'], [25, '¼'], [50, '½'], [75, '¾'], [100, 'Dolu']].map(([d, y]) => `<option value="${d}"${String(d) === String(dg) ? ' selected' : ''}>${y}</option>`).join('')}</select></label>`;
-      case 'foto': case 'fotolar': return `<div class="fotoAlan"><label>${et}<span class="fotoBtn">📷 FOTOĞRAF ${a.tur === 'fotolar' ? 'EKLE' : 'ÇEK'}</span><input name="${a.ad}" type="file" accept="image/*" capture="environment"${a.tur === 'fotolar' ? ' multiple' : ''}${z} hidden></label><div class="onizleme"></div>${a.ipucu ? `<p class="ipucu">${esc(a.ipucu)}</p>` : ''}</div>`;
+      case 'foto': case 'fotolar': return `<div class="fotoAlan"><label>${et}<span class="fotoBtn">${window.ikon ? ikon('kamera') : ''}<span>Fotoğraf ${a.tur === 'fotolar' ? 'ekle' : 'çek'}</span></span><input name="${a.ad}" type="file" accept="image/*" capture="environment"${a.tur === 'fotolar' ? ' multiple' : ''}${z} hidden></label><div class="onizleme"></div>${a.ipucu ? `<p class="ipucu">${esc(a.ipucu)}</p>` : ''}</div>`;
       case 'bilgi': return `<div class="bilgiKutu">${a.html}</div>`;
       default: return `<label>${et}<input name="${a.ad}" type="${a.tur === 'eposta' ? 'email' : a.tur === 'sifre' ? 'password' : 'text'}" value="${esc(dg)}"${z}${a.tur === 'sifre' ? ' minlength="6"' : ''}></label>`;
     }
   }
-  function onayla(soru, evet = 'EVET') {
+  function onayla(soru, evet = 'Evet') {
     return form({ baslik: soru, alanlar: [], kaydet: evet }).then(v => !!v);
   }
 

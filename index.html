@@ -10,9 +10,10 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="lib/leaflet.css?v=2026.12.18-6">
-<link rel="stylesheet" href="app.css?v=2026.12.18-6">
-<link rel="stylesheet" href="yonetim.css?v=2026.12.18-6">
+<link rel="stylesheet" href="lib/leaflet.css?v=2026.12.18-7">
+<link rel="stylesheet" href="app.css?v=2026.12.18-7">
+<link rel="stylesheet" href="yonetim.css?v=2026.12.18-7">
+<link rel="stylesheet" href="tema.css">
 </head>
 <body data-ekran="yukleniyor">
 
@@ -31,7 +32,7 @@
       <input name="ad" type="text" placeholder="Adın soyadın" autocomplete="name" hidden>
       <input name="eposta" type="email" placeholder="E-posta" autocomplete="email" required>
       <input name="sifre" type="password" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password" minlength="6" required>
-      <button class="orta sari" type="submit" id="girisBtn">GİRİŞ YAP</button>
+      <button class="orta sari" type="submit" id="girisBtn">Giriş yap</button>
     </form>
     <button id="sifremiUnuttum" class="baglanti">Şifremi unuttum</button>
   <p class="imza">Powered by <b>PORTAKAL</b></p>
@@ -43,8 +44,8 @@
   <div class="girisKutu">
     <h1>Hoş geldin</h1>
     <p>Uygulamayı nasıl kullanacaksın?</p>
-    <button id="kurSahip" class="dev sari">ARACIM VAR<small>Plaka sahibiyim, şoförlerimi yöneteceğim</small></button>
-    <button id="kurSofor" class="dev">ŞOFÖRÜM<small>Araç sahibinden aldığım davet kodu var</small></button>
+    <button id="kurSahip" class="dev sari">Aracım var<small>Plaka sahibiyim, şoförlerimi yöneteceğim</small></button>
+    <button id="kurSofor" class="dev">Şoförüm<small>Araç sahibinden aldığım davet kodu var</small></button>
     <button id="kurYalniz" class="orta cizgili">Sadece kendi kazancımı takip edeceğim</button>
     <button class="baglanti cikisBtn">Çıkış yap</button>
   <p class="imza">Powered by <b>PORTAKAL</b></p>
@@ -64,8 +65,8 @@
   <section id="v-harita" class="gorunum aktif">
     <div id="harita"></div>
     <div id="haritaDugmeler">
-      <button id="btnKonum" class="yuvarlak" aria-label="Konumuma git">◎</button>
-      <button id="btnIsi" class="yuvarlak" aria-label="Isı haritası">▦</button>
+      <button id="btnKonum" class="yuvarlak" aria-label="Konumuma git"><i data-ik="konum"></i></button>
+      <button id="btnIsi" class="yuvarlak" aria-label="Isı haritası"><i data-ik="katman"></i></button>
     </div>
     <div id="oneriPanel">
       <div class="panelBas">
@@ -81,20 +82,25 @@
   </section>
 
   <section id="v-vardiya" class="gorunum">
-    <div class="kart buyuk">
-      <div class="satir"><span>Vardiya</span><strong id="vSure">—</strong></div>
-      <div class="satir"><span>Bugün (brüt)</span><strong id="vBrut">0 ₺</strong></div>
-      <div class="ilerleme"><div id="vHedefBar"></div></div>
-      <div class="satir kucuk"><span id="vHedefYazi">Hedef: —</span><span id="vSefer">0 sefer</span></div>
-      <div class="satir kucuk"><span>Dolu km / boş km</span><span id="vKm">0 / 0</span></div>
-      <div class="satir kucuk"><span>Son moladan beri</span><span id="vMola">—</span></div>
+    <div class="kokpit">
+      <div class="kokpitUst"><span class="kEtiket">Bu vardiya</span><span id="vSure" class="vSure">—</span></div>
+      <div class="halka">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="iz" cx="60" cy="60" r="52"/><circle class="dolgu" id="vHalka" cx="60" cy="60" r="52"/></svg>
+        <div class="halkaIc"><strong id="vBrut">0 ₺</strong><small id="vHedefYazi">Hedef —</small></div>
+      </div>
+      <div class="istatistik">
+        <div><b id="vSefer">0</b><span>sefer</span></div>
+        <div><b id="vKm">0 / 0</b><span>dolu / boş km</span></div>
+        <div><b id="vMola">—</b><span>son mola</span></div>
+      </div>
+      <div id="vHedefBar" hidden></div>
     </div>
-    <button id="btnYolcu" class="dev sari">MÜŞTERİ BİNDİ</button>
+    <button id="btnYolcu" class="dev sari">Müşteri bindi</button>
     <div class="ikili">
-      <button id="btnMola" class="orta">MOLA BAŞLAT</button>
-      <button id="btnSes" class="orta">🎤 SESLE</button>
+      <button id="btnMola" class="orta">Mola</button>
+      <button id="btnSes" class="orta">Sesle</button>
     </div>
-    <button id="btnVardiya" class="orta cizgili">VARDİYA BAŞLAT</button>
+    <button id="btnVardiya" class="orta teslimBtn">Vardiya başlat</button>
     <p class="ipucu">Sesle örnekler: "müşteri bindi", "350 lira kart", "mola", "mola bitti", "yakıt 800".</p>
     <h3>Bugünkü seferler</h3>
     <ul id="seferListe" class="liste"></ul>
@@ -123,12 +129,12 @@
       <div class="cipler" id="giderTur"></div>
       <input id="giderTutar" type="number" inputmode="decimal" placeholder="Tutar (₺)" required>
       <input id="giderNot" type="text" placeholder="Not (isteğe bağlı)">
-      <label class="fotoBtn">📷 FİŞ FOTOĞRAFI (isteğe bağlı)<input id="giderFis" type="file" accept="image/*" capture="environment" hidden></label>
+      <label class="fotoBtn"><i data-ik="kamera"></i><span>Fiş fotoğrafı (isteğe bağlı)</span><input id="giderFis" type="file" accept="image/*" capture="environment" hidden></label>
       <div id="giderFisOn" class="onizleme"></div>
-      <button class="orta sari" type="submit">GİDERİ KAYDET</button>
+      <button class="orta sari" type="submit">Gideri kaydet</button>
     </form>
     <ul id="giderListe" class="liste"></ul>
-    <button id="btnSoforMuhasebe" class="orta cizgili">EXCEL / RAPOR İNDİR</button>
+    <button id="btnSoforMuhasebe" class="orta cizgili">Excel / rapor indir</button>
     <h3>En iyi saatlerin</h3>
     <p class="ipucu">Senin seferlerinden: her saat diliminde kazandığın ortalama tutar.</p>
     <div id="saatGrafik" class="barlar"></div>
@@ -140,10 +146,10 @@
     <h3>Hesap</h3>
     <div class="kart">
       <div class="satir"><strong id="hesapAd">—</strong><span id="hesapEposta" class="kucuk"></span></div>
-      <button class="orta cizgili modDegistir" hidden>SAHİP EKRANINA GEÇ</button>
-      <button id="btnDaveteKatil" class="orta cizgili">DAVET KODU GİR</button>
-      <button class="orta cizgili cikisBtn">ÇIKIŞ YAP</button>
-      <button class="orta cizgili guncelBtn">GÜNCELLEMEYİ KONTROL ET</button>
+      <button class="orta cizgili modDegistir" hidden>Sahip ekranına geç</button>
+      <button id="btnDaveteKatil" class="orta cizgili">Davet kodu gir</button>
+      <button class="orta cizgili cikisBtn">Çıkış yap</button>
+      <button class="orta cizgili guncelBtn">Güncellemeyi kontrol et</button>
       <p class="ipucu surumYazi"></p>
       <p class="imza">Powered by <b>PORTAKAL</b></p>
     </div>
@@ -153,7 +159,7 @@
       <input id="eAd" type="text" placeholder="Etkinlik adı (ör. GS-FB maçı)">
       <label>Tarih <input id="eTarih" type="date" required></label>
       <label>Bitiş saati <input id="eSaat" type="time" required></label>
-      <button class="orta sari" type="submit">ETKİNLİK EKLE</button>
+      <button class="orta sari" type="submit">Etkinlik ekle</button>
     </form>
     <ul id="etkinlikListe" class="liste"></ul>
     <h3>Ayarlar</h3>
@@ -174,24 +180,24 @@
         <select name="tema"><option value="oto">Otomatik (gece koyu)</option><option value="koyu">Hep koyu</option><option value="acik">Hep açık</option></select></label>
       <label class="tik"><input name="sesli" type="checkbox"> Hatırlatmaları sesli oku</label>
       <label class="tik"><input name="ekranAcik" type="checkbox"> Vardiyada ekranı açık tut</label>
-      <button class="orta sari" type="submit">KAYDET</button>
+      <button class="orta sari" type="submit">Kaydet</button>
     </form>
-    <button id="btnBildirim" class="orta cizgili">BİLDİRİMLERE İZİN VER</button>
+    <button id="btnBildirim" class="orta cizgili">Bildirimlere izin ver</button>
     <h3>Yedek</h3>
     <div class="ikili">
-      <button id="btnYedekAl" class="orta cizgili">YEDEK İNDİR</button>
-      <label class="orta cizgili dosyaBtn">YEDEK YÜKLE<input id="yedekDosya" type="file" accept=".json" hidden></label>
+      <button id="btnYedekAl" class="orta cizgili">Yedek indir</button>
+      <label class="orta cizgili dosyaBtn">Yedek yükle<input id="yedekDosya" type="file" accept=".json" hidden></label>
     </div>
-    <button id="btnCsv" class="orta cizgili">SEFERLERİ EXCEL (CSV) İNDİR</button>
+    <button id="btnCsv" class="orta cizgili">Seferleri CSV indir</button>
     <p class="ipucu">Araca bağlıysan seferlerin ve giderlerin sunucuda da saklanır, sadece sen görürsün. Haritaya uzun basarak kendi noktanı ekleyebilirsin.</p>
   </section>
 
   <nav id="alt" class="bes">
-    <button data-v="harita" class="secili"><span>⌖</span>Harita</button>
-    <button data-v="vardiya"><span>⏱</span>Vardiya</button>
-    <button data-v="arac" id="altArac"><span>🚖</span>Araç</button>
-    <button data-v="kazanc"><span>₺</span>Kazanç</button>
-    <button data-v="ayar"><span>⚙</span>Ayarlar</button>
+    <button data-v="harita" class="secili"><i data-ik="harita"></i>Harita</button>
+    <button data-v="vardiya"><i data-ik="saat"></i>Vardiya</button>
+    <button data-v="arac" id="altArac"><i data-ik="arac"></i>Araç</button>
+    <button data-v="kazanc"><i data-ik="cuzdan"></i>Kazanç</button>
+    <button data-v="ayar"><i data-ik="ayar"></i>Ayarlar</button>
   </nav>
 </div>
 
@@ -204,11 +210,11 @@
   <div id="plakaMenu" hidden></div>
   <main id="sahipIcerik"></main>
   <nav id="sahipAlt">
-    <button data-s="ozet" class="secili"><span>◉</span>Özet</button>
-    <button data-s="kira"><span>₺</span>Kira</button>
-    <button data-s="gider"><span>▤</span>Giderler</button>
-    <button data-s="arac"><span>🚖</span>Araç</button>
-    <button data-s="hesap"><span>⚙</span>Hesap</button>
+    <button data-s="ozet" class="secili"><i data-ik="ozet"></i>Özet</button>
+    <button data-s="kira"><i data-ik="cuzdan"></i>Kira</button>
+    <button data-s="gider"><i data-ik="fis"></i>Giderler</button>
+    <button data-s="arac"><i data-ik="arac"></i>Araç</button>
+    <button data-s="hesap"><i data-ik="kisi"></i>Hesap</button>
   </nav>
 </div>
 
@@ -217,9 +223,9 @@
     <h2>Sefer bitti</h2>
     <input id="ucretInput" type="number" inputmode="numeric" placeholder="Ücret ₺" autocomplete="off">
     <div class="uclu">
-      <button value="Nakit" class="orta sari">NAKİT</button>
-      <button value="Kart" class="orta sari">KART</button>
-      <button value="Uygulama" class="orta sari">UYGULAMA</button>
+      <button value="Nakit" class="orta sari">Nakit</button>
+      <button value="Kart" class="orta sari">Kart</button>
+      <button value="Uygulama" class="orta sari">Uygulama</button>
     </div>
     <button value="iptal" class="orta cizgili">Vazgeç</button>
   </form>
@@ -231,8 +237,8 @@
     <input id="noktaAd" type="text" placeholder="Nokta adı" required>
     <select id="noktaTur"></select>
     <div class="ikili">
-      <button value="ekle" class="orta sari">EKLE</button>
-      <button value="iptal" class="orta cizgili" formnovalidate>VAZGEÇ</button>
+      <button value="ekle" class="orta sari">Ekle</button>
+      <button value="iptal" class="orta cizgili" formnovalidate>Vazgeç</button>
     </div>
   </form>
 </dialog>
@@ -240,18 +246,19 @@
 <div id="rapor"></div>
 <div id="toast" role="status"></div>
 
-<script src="lib/supabase.js?v=2026.12.18-6"></script>
-<script src="lib/qrcode.js?v=2026.12.18-6"></script>
-<script src="lib/jszip.min.js?v=2026.12.18-6"></script>
-<script src="lib/leaflet.js?v=2026.12.18-6"></script>
-<script src="lib/leaflet-heat.js?v=2026.12.18-6"></script>
-<script src="data.js?v=2026.12.18-6"></script>
-<script src="js/ayar.js?v=2026.12.18-6"></script>
-<script src="js/cekirdek.js?v=2026.12.18-6"></script>
-<script src="js/rapor.js?v=2026.12.18-6"></script>
-<script src="app.js?v=2026.12.18-6"></script>
-<script src="js/sofor.js?v=2026.12.18-6"></script>
-<script src="js/sahip.js?v=2026.12.18-6"></script>
-<script src="js/ana.js?v=2026.12.18-6"></script>
+<script src="lib/supabase.js?v=2026.12.18-7"></script>
+<script src="lib/qrcode.js?v=2026.12.18-7"></script>
+<script src="lib/jszip.min.js?v=2026.12.18-7"></script>
+<script src="lib/leaflet.js?v=2026.12.18-7"></script>
+<script src="lib/leaflet-heat.js?v=2026.12.18-7"></script>
+<script src="js/ikon.js?v=2026.12.18-7"></script>
+<script src="data.js?v=2026.12.18-7"></script>
+<script src="js/ayar.js?v=2026.12.18-7"></script>
+<script src="js/cekirdek.js?v=2026.12.18-7"></script>
+<script src="js/rapor.js?v=2026.12.18-7"></script>
+<script src="app.js?v=2026.12.18-7"></script>
+<script src="js/sofor.js?v=2026.12.18-7"></script>
+<script src="js/sahip.js?v=2026.12.18-7"></script>
+<script src="js/ana.js?v=2026.12.18-7"></script>
 </body>
 </html>

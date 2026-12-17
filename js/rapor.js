@@ -217,7 +217,7 @@ window.Rapor = (() => {
 
   // İndirme seçim formu
   function secimFormu(baslik, aciklama, aylar) {
-    return T.form({ baslik, aciklama, kaydet: 'İNDİR', alanlar: [
+    return T.form({ baslik, aciklama, kaydet: 'İndir', alanlar: [
       { ad: 'ay', etiket: 'Ay', tur: 'secim', secenekler: aylar },
       { ad: 'ne', etiket: 'İndirilecekler', tur: 'cokluonay', deger: { excel: true, gorsel: true }, secenekler: [['excel', 'Excel tablosu (.xlsx)'], ['gorsel', 'Rapor görseli (JPEG, paylaşmak için)'], ['fis', 'Fiş fotoğrafları (ZIP)']] },
     ] });
@@ -279,9 +279,9 @@ window.Rapor = (() => {
     const d = document.createElement('dialog'); d.className = 'formDlg qrDlg';
     d.innerHTML = `<h2>${esc(baslik)}</h2>${aciklama ? `<p class="ipucu">${esc(aciklama)}</p>` : ''}<div class="qrKutu"></div>
       <p class="qrAdres">${esc(metin)}</p>
-      <div class="ikili"><button class="orta sari" data-q="indir">${kart ? 'TANITIM KARTI İNDİR' : 'QR İNDİR'}</button><a class="orta waBtn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(paylasMetni || metin)}">WHATSAPP</a></div>
-      <button class="orta cizgili" data-q="kopyala">BAĞLANTIYI KOPYALA</button>
-      <form method="dialog"><button class="orta cizgili">KAPAT</button></form>`;
+      <div class="ikili"><button class="orta sari" data-q="indir">${kart ? 'Tanıtım kartı indir' : 'QR indir'}</button><a class="orta waBtn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(paylasMetni || metin)}">WhatsApp</a></div>
+      <button class="orta cizgili" data-q="kopyala">Bağlantıyı kopyala</button>
+      <form method="dialog"><button class="orta cizgili">Kapat</button></form>`;
     qr.className = 'qrResim'; d.querySelector('.qrKutu').appendChild(qr);
     d.addEventListener('click', async e => {
       const b = e.target.closest('[data-q]'); if (!b) return;
