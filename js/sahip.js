@@ -331,7 +331,7 @@ window.Sahip = (() => {
 
       ${bolum('devir', 'Devir geçmişi', '', `<ul class="liste">${devirler.map(d => { const eksik = [...DEVIR_KONTROL.filter(([k]) => d.bas_kontrol && Object.keys(d.bas_kontrol).length && !d.bas_kontrol[k]).map(([, y]) => y)]; return `<li><div><strong>${esc(ad(d.sofor_id))}</strong> · ${T.tarihSaat(d.baslangic)} → ${d.bitis ? T.tarihSaat(d.bitis) : '<b>devam ediyor</b>'}<small>${d.bas_km ?? '—'} → ${d.bit_km ?? '—'} km${d.bit_km && d.bas_km ? ' (' + (d.bit_km - d.bas_km).toLocaleString('tr-TR') + ' km)' : ''} · yakıt ${Sofor.yakitYazi(d.bas_yakit)} → ${Sofor.yakitYazi(d.bit_yakit)}${eksik.length ? ' · <span class="negatif">Eksik: ' + esc(eksik.join(', ')) + '</span>' : ''}${d.bas_not ? '<br>Alırken: ' + esc(d.bas_not) : ''}${d.bit_not ? '<br>Bırakırken: ' + esc(d.bit_not) : ''}</small><div class="fotoSatir">${T.fotoHtml(d.bas_fotolar)}</div>${(d.bit_fotolar || []).length ? `<div class="fotoSatir">${T.fotoHtml(d.bit_fotolar)}</div>` : ''}</div></li>`; }).join('') || '<li class="ipucu">Henüz devir yok.</li>'}</ul>`)}
 
-      <button class="orta cizgili" data-is="rapor">ARAÇ GEÇMİŞ RAPORU (PDF)</button>
+      <button class="orta cizgili" data-is="rapor">ARAÇ GEÇMİŞ RAPORU İNDİR</button>
       <button class="orta cizgili tehlike" data-is="aracSil">ARACI SİL</button>`;
   }
   // Fotoğrafa dokununca büyüt
@@ -501,32 +501,77 @@ window.Sahip = (() => {
       <p class="ipucu">Bildirimler uygulama açıkken ya da arka planda yakın zamanda açıkken gelir. Telefon uzun süre kilitliyse uygulamayı açınca "Dikkat edilecekler" listesinde görürsün.</p>`;
   }
 
-  // ---------- Geçmiş raporu (yazdır → PDF) ----------
+  // ---------- Araç geçmiş raporu (PDF / JPEG / Excel) ----------
   async function rapor() {
     const a = arac(), A = a.id;
+    const v = await T.form({ baslik: 'Araç geçmiş raporu', aciklama: `${a.plaka} için bakım, onarım, arıza ve km geçmişi. Aracı satarken ya da servise giderken kullanabilirsin.`, kaydet: 'İNDİR', alanlar: [
+      { ad: 'ne', etiket: 'İndirilecekler', tur: 'cokluonay', deger: { pdf: true }, secenekler: [['pdf', 'PDF'], ['jpeg', 'Görsel (JPEG)'], ['excel', 'Excel tablosu (.xlsx)']] }] });
+    if (!v) return;
+    const ne = v.ne; if (!ne.pdf && !ne.jpeg && !ne.excel) { toast('Bir şey seçmedin'); return; }
     toast('Rapor hazırlanıyor…');
     const [g, ar, bk, dv, cz] = await Promise.all([
       sb.from('sahip_giderleri').select('*').eq('arac_id', A).order('tarih'),
       sb.from('arizalar').select('*').eq('arac_id', A).order('zaman'),
       sb.from('bakim_kalemleri').select('*').eq('arac_id', A).order('ad'),
-      sb.from('vardiyalar').select('baslangic, bas_km, bit_km').eq('arac_id', A).order('baslangic'),
-      sb.from('cezalar').select('zaman, tur, tutar').eq('arac_id', A).order('zaman'),
+      sb.from('vardiyalar').select('baslangic, bitis, bas_km, bit_km').eq('arac_id', A).order('baslangic'),
+      sb.from('cezalar').select('zaman, tur, tutar, durum').eq('arac_id', A).order('zaman'),
     ]);
+    const hataVar = [g, ar, bk, dv, cz].find(r => r.error); if (hataVar) return hata(hataVar.error);
     const bakimTur = ['Bakım', 'Lastik', 'Yedek parça', 'Kaza / onarım', 'Muayene'];
-    const bakimlar = (g.data || []).filter(x => bakimTur.includes(x.tur));
-    const ilkKm = (dv.data || []).find(x => x.bas_km)?.bas_km;
-    const satir = (h, l) => `<table><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${l.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${h.length}">Kayıt yok</td></tr>`}</tbody></table>`;
-    $('#rapor').innerHTML = `
-      <h1>Araç Geçmiş Raporu</h1>
-      <p><b>${esc(a.plaka)}</b> · ${esc([a.marka, a.model, a.yil].filter(Boolean).join(' '))}<br>Güncel km: ${(a.km_son || 0).toLocaleString('tr-TR')}${ilkKm ? ` · Takip başlangıcı: ${ilkKm.toLocaleString('tr-TR')} km (${T.tarih(dv.data[0].baslangic)})` : ''}<br>Muayene: ${T.tarih(a.muayene_tarihi)} · Sigorta: ${T.tarih(a.sigorta_tarihi)} · Kasko: ${T.tarih(a.kasko_tarihi)}<br>Rapor tarihi: ${T.tarih(new Date())}</p>
-      <h2>Bakım ve onarım geçmişi</h2>${satir(['Tarih', 'Km', 'Tür', 'Açıklama', 'Tutar'], bakimlar.map(x => [T.tarih(x.tarih), x.km ? x.km.toLocaleString('tr-TR') : '', x.tur, x.aciklama || '', tl(x.tutar)]))}
-      <h2>Periyodik bakım durumu</h2>${satir(['Kalem', 'Aralık', 'Son yapılış', 'Durum'], (bk.data || []).map(b => [b.ad, [b.aralik_km ? b.aralik_km + ' km' : '', b.aralik_ay ? b.aralik_ay + ' ay' : ''].filter(Boolean).join(' / '), `${b.son_km != null ? b.son_km.toLocaleString('tr-TR') + ' km' : ''} ${b.son_tarih ? T.tarih(b.son_tarih) : ''}`, Sofor.bakimDurum(b, a.km_son).yazi]))}
-      <h2>Arıza kayıtları</h2>${satir(['Tarih', 'Arıza', 'Durum', 'Çözüm'], (ar.data || []).map(x => [T.tarih(x.zaman), x.aciklama, x.durum === 'acik' ? 'Açık' : 'Çözüldü', x.cozum_notu || '']))}
-      <h2>Ceza özeti</h2><p>${(cz.data || []).length} ceza kaydı, toplam ${tl((cz.data || []).reduce((t, x) => t + +x.tutar, 0))}</p>
-      <p class="kucuk">Bu rapor Taksi Rehberi uygulamasındaki kayıtlardan oluşturulmuştur.</p>`;
-    document.body.classList.add('yazdir');
-    setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('yazdir'), 500); }, 300);
-    toast('Yazdır ekranında "PDF olarak kaydet"i seç');
+    const bakimlar = g.data.filter(x => bakimTur.includes(x.tur));
+    const bakimTop = bakimlar.reduce((t, x) => t + +x.tutar, 0);
+    const ilk = dv.data.find(x => x.bas_km);
+    const aracAd = [a.marka, a.model, a.yil].filter(Boolean).join(' ');
+    const tarihDurum = t => { if (!t) return 'girilmemiş'; const gk = T.gunKaldi(t); return `${T.tarih(t)} (${gk < 0 ? -gk + ' gün geçti' : gk + ' gün kaldı'})`; };
+    // Aylık km
+    const aylikKm = {};
+    for (const d of dv.data) if (d.bas_km && d.bit_km && d.bit_km > d.bas_km) { const ay = new Date(d.baslangic).toLocaleDateString('sv-SE').slice(0, 7); aylikKm[ay] = (aylikKm[ay] || 0) + (d.bit_km - d.bas_km); }
+    const kmL = Object.entries(aylikKm).sort().slice(-12);
+    const dosyaAdi = `arac-gecmis-raporu-${a.plaka.replace(/\s+/g, '')}-${T.bugunStr()}`;
+    const bilgi = [['Plaka', a.plaka], ['Araç', aracAd || '—'], ['Güncel km', (a.km_son || 0).toLocaleString('tr-TR')],
+      ['Takip başlangıcı', ilk ? `${ilk.bas_km.toLocaleString('tr-TR')} km · ${T.tarih(ilk.baslangic)}` : '—'],
+      ['Muayene', tarihDurum(a.muayene_tarihi)], ['Trafik sigortası', tarihDurum(a.sigorta_tarihi)], ['Kasko', tarihDurum(a.kasko_tarihi)]];
+    if (ne.pdf || ne.jpeg) {
+      const tuval = await Rapor.gorsel(dosyaAdi, {
+        ust: 'Taksi Rehberi · Araç geçmiş raporu', baslik: a.plaka, alt: `${aracAd ? aracAd + ' · ' : ''}${(a.km_son || 0).toLocaleString('tr-TR')} km · ${T.tarih(new Date())}`,
+        kutular: [{ etiket: 'Güncel km', deger: (a.km_son || 0).toLocaleString('tr-TR') }, { etiket: 'Bakım / onarım', deger: tl(bakimTop), alt: bakimlar.length + ' kayıt' }, { etiket: 'Arıza kaydı', deger: String(ar.data.length), alt: ar.data.filter(x => x.durum === 'acik').length + ' açık', ton: 'vurgu' }],
+        bolumler: [
+          { baslik: 'Araç bilgileri', kolonlar: [{ baslik: 'Kalem', oran: 1.3 }, { baslik: 'Bilgi', oran: 2.7 }], satirlar: bilgi.map(([k, d]) => [k, { yazi: d, renk: /geçti/.test(d) ? '#c62828' : null }]) },
+          { baslik: 'Bakım ve onarım geçmişi', kolonlar: [{ baslik: 'Tarih', oran: 1.2 }, { baslik: 'Km', hiza: 'sag', oran: 1 }, { baslik: 'İşlem', oran: 2.6 }, { baslik: 'Tutar', hiza: 'sag', oran: 1.2 }],
+            satirlar: bakimlar.map(x => [T.tarih(x.tarih), x.km ? x.km.toLocaleString('tr-TR') : '—', x.tur + (x.aciklama ? ': ' + x.aciklama : ''), tl(x.tutar)]),
+            toplam: bakimlar.length ? ['Toplam', '', bakimlar.length + ' işlem', tl(bakimTop)] : null },
+          { baslik: 'Periyodik bakım durumu', kolonlar: [{ baslik: 'Kalem', oran: 1.8 }, { baslik: 'Son yapılış', oran: 1.6 }, { baslik: 'Durum', oran: 2 }],
+            satirlar: bk.data.map(b => { const d = Sofor.bakimDurum(b, a.km_son); return [b.ad, `${b.son_km != null ? b.son_km.toLocaleString('tr-TR') + ' km' : ''}${b.son_tarih ? ' · ' + T.tarih(b.son_tarih) : ''}`, { yazi: d.yazi, renk: d.kisa === 'GEÇTİ' ? '#c62828' : d.kisa === 'YAKLAŞTI' ? '#b26a00' : '#1b7f3b' }]; }) },
+          { baslik: 'Arıza kayıtları', kolonlar: [{ baslik: 'Tarih', oran: 1.2 }, { baslik: 'Arıza', oran: 2.6 }, { baslik: 'Durum', oran: 1.4 }],
+            satirlar: ar.data.map(x => [T.tarih(x.zaman), x.aciklama + (x.cozum_notu ? ' → ' + x.cozum_notu : ''), { yazi: x.durum === 'acik' ? 'Açık' : 'Çözüldü', renk: x.durum === 'acik' ? '#c62828' : '#1b7f3b' }]) },
+          ...(kmL.length ? [{ baslik: 'Aylık kullanım (km)', cubuk: 1, kolonlar: [{ baslik: 'Ay', oran: 2 }, { baslik: 'Km', hiza: 'sag', oran: 1.5 }], satirlar: kmL.map(([m, k]) => [Rapor.ayAdi(m), { yazi: k.toLocaleString('tr-TR') + ' km', sayi: k }]) }] : []),
+        ],
+        dipnot: `Ceza kayıtları: ${cz.data.length} adet, toplam ${tl(cz.data.reduce((t, x) => t + +x.tutar, 0))}. Bu rapor Taksi Rehberi kayıtlarından hazırlanmıştır.`,
+      }, { tuval: true });
+      if (ne.jpeg) { const blob = await new Promise(ok => tuval.toBlob(ok, 'image/jpeg', 0.92)); T.indir(dosyaAdi + '.jpg', blob); }
+      if (ne.pdf) await Rapor.pdf(dosyaAdi, tuval);
+    }
+    if (ne.excel) {
+      const alt = `${aracAd ? aracAd + ' · ' : ''}Rapor tarihi ${T.tarih(new Date())}`;
+      await Rapor.excel(dosyaAdi, [
+        { ad: 'Araç bilgileri', baslik: `Araç geçmiş raporu — ${a.plaka}`, alt, kolonlar: [{ baslik: 'Kalem', genislik: 22 }, { baslik: 'Bilgi', genislik: 40 }], satirlar: bilgi },
+        { ad: 'Bakım ve onarım', baslik: 'Bakım ve onarım geçmişi', alt, toplam: true,
+          kolonlar: [{ baslik: 'Tarih', tur: 'tarih' }, { baslik: 'Km', tur: 'sayi', genislik: 11 }, { baslik: 'Tür', genislik: 16 }, { baslik: 'Açıklama', genislik: 34 }, { baslik: 'Tutar', tur: 'para' }],
+          satirlar: bakimlar.map(x => [x.tarih, x.km || null, x.tur, x.aciklama || '', +x.tutar]) },
+        { ad: 'Bakım durumu', baslik: 'Periyodik bakım durumu', alt,
+          kolonlar: [{ baslik: 'Kalem', genislik: 24 }, { baslik: 'Aralık (km)', tur: 'sayi' }, { baslik: 'Aralık (ay)', tur: 'sayi' }, { baslik: 'Son km', tur: 'sayi' }, { baslik: 'Son tarih', tur: 'tarih' }, { baslik: 'Durum', genislik: 30 }],
+          satirlar: bk.data.map(b => [b.ad, b.aralik_km, b.aralik_ay, b.son_km, b.son_tarih, Sofor.bakimDurum(b, a.km_son).yazi]) },
+        { ad: 'Arızalar', baslik: 'Arıza kayıtları', alt,
+          kolonlar: [{ baslik: 'Tarih', tur: 'tarih' }, { baslik: 'Arıza', genislik: 36 }, { baslik: 'Aciliyet', genislik: 11 }, { baslik: 'Durum', genislik: 11 }, { baslik: 'Çözüm', genislik: 30 }],
+          satirlar: ar.data.map(x => [x.zaman, x.aciklama, x.aciliyet === 'acil' ? 'Acil' : 'Normal', x.durum === 'acik' ? 'Açık' : 'Çözüldü', x.cozum_notu || '']) },
+        { ad: 'Km geçmişi', baslik: 'Vardiya km kayıtları', alt,
+          kolonlar: [{ baslik: 'Tarih', tur: 'tarih' }, { baslik: 'Başlangıç km', tur: 'sayi' }, { baslik: 'Bitiş km', tur: 'sayi' }, { baslik: 'Yapılan km', tur: 'sayi', topla: true }], toplam: true,
+          satirlar: dv.data.map(d => [d.baslangic, d.bas_km, d.bit_km, d.bas_km && d.bit_km ? d.bit_km - d.bas_km : null]) },
+        { ad: 'Cezalar', baslik: 'Ceza kayıtları', alt, toplam: true,
+          kolonlar: [{ baslik: 'Tarih', tur: 'tarih' }, { baslik: 'Tür', genislik: 12 }, { baslik: 'Durum', genislik: 18 }, { baslik: 'Tutar', tur: 'para' }],
+          satirlar: cz.data.map(c => [c.zaman, c.tur === 'hgs' ? 'HGS' : c.tur === 'trafik' ? 'Trafik' : 'Diğer', ({ odenmedi: 'Ödenmedi', odendi: 'Ödendi', sofore_yansitildi: 'Şoföre yansıtıldı' })[c.durum], +c.tutar]) },
+      ]);
+    }
   }
 
   // ---------- Canlı bildirimler ----------

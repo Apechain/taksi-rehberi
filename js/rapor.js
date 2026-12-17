@@ -85,7 +85,7 @@ window.Rapor = (() => {
 
   // ---------- Rapor görseli (JPEG) ----------
   // spec: { ust, baslik, alt, kutular: [{ etiket, deger, ton }], bolumler: [{ baslik, kolonlar: [{ baslik, hiza, oran }], satirlar: [[...]], cubuk: kolonIndex, toplam: [...] }], dipnot }
-  async function gorsel(dosya, spec) {
+  async function gorsel(dosya, spec, secenek = {}) {
     toast('Rapor görseli hazırlanıyor…');
     try { await document.fonts.load('800 40px Archivo'); await document.fonts.load('500 24px Archivo'); } catch (e) {}
     const W = 1080, P = 64, F = 'Archivo, Arial, sans-serif';
@@ -165,8 +165,45 @@ window.Rapor = (() => {
     x.fillText('Oluşturma: ' + new Date().toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), P, y + 78);
     const son = document.createElement('canvas'); son.width = W; son.height = Math.min(H, y + 120);
     son.getContext('2d').drawImage(c, 0, 0);
+    if (secenek.tuval) return son;
     const blob = await new Promise(ok => son.toBlob(ok, 'image/jpeg', 0.92));
     indir(dosya + '.jpg', blob);
+  }
+
+  // ---------- PDF (A4, görseli sayfalara bölerek) ----------
+  async function pdf(dosya, tuval) {
+    const W = tuval.width, sayfaH = Math.round(W * 841.89 / 595.28);
+    const sayfalar = [];
+    for (let y = 0; y < tuval.height; y += sayfaH) {
+      const h = Math.min(sayfaH, tuval.height - y);
+      const c = document.createElement('canvas'); c.width = W; c.height = sayfaH;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, sayfaH); x.drawImage(tuval, 0, y, W, h, 0, 0, W, h);
+      const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
+      sayfalar.push({ veri: new Uint8Array(await blob.arrayBuffer()), w: W, h: sayfaH });
+    }
+    indir(dosya + '.pdf', pdfYaz(sayfalar));
+  }
+  function pdfYaz(sayfalar) {
+    const enc = new TextEncoder(), parcalar = [], ofs = [];
+    let uz = 0;
+    const ekle = p => { const b = typeof p === 'string' ? enc.encode(p) : p; parcalar.push(b); uz += b.length; };
+    const nesne = (no, govde) => { ofs[no] = uz; ekle(`${no} 0 obj\n`); govde(); ekle('\nendobj\n'); };
+    ekle('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    const n = sayfalar.length, kids = sayfalar.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+    nesne(1, () => ekle('<< /Type /Catalog /Pages 2 0 R >>'));
+    nesne(2, () => ekle(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+    sayfalar.forEach((s, i) => {
+      const p = 3 + i * 3, ic = p + 1, im = p + 2;
+      const icerik = `q 595.28 0 0 841.89 0 0 cm /I${i} Do Q`;
+      nesne(p, () => ekle(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /I${i} ${im} 0 R >> >> /Contents ${ic} 0 R >>`));
+      nesne(ic, () => { ekle(`<< /Length ${icerik.length} >>\nstream\n`); ekle(icerik); ekle('\nendstream'); });
+      nesne(im, () => { ekle(`<< /Type /XObject /Subtype /Image /Width ${s.w} /Height ${s.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${s.veri.length} >>\nstream\n`); ekle(s.veri); ekle('\nendstream'); });
+    });
+    const toplam = 3 + n * 3, xref = uz;
+    let x = `xref\n0 ${toplam}\n0000000000 65535 f \n`;
+    for (let i = 1; i < toplam; i++) x += String(ofs[i]).padStart(10, '0') + ' 00000 n \n';
+    ekle(x + `trailer\n<< /Size ${toplam} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(parcalar, { type: 'application/pdf' });
   }
   function kisalt(x, t, w) { t = String(t ?? ''); if (x.measureText(t).width <= w) return t; while (t.length > 1 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
   function yuvarlak(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
@@ -187,5 +224,5 @@ window.Rapor = (() => {
   }
   const ayAdi = ay => new Date(ay + '-01T12:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
 
-  return { excel, gorsel, secimFormu, fisZip, ayAdi };
+  return { excel, gorsel, pdf, secimFormu, fisZip, ayAdi };
 })();
