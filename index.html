@@ -12,18 +12,52 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="yonetim.css">
 </head>
-<body>
-<div id="app">
+<body data-ekran="yukleniyor">
 
+<!-- ================= GİRİŞ ================= -->
+<section id="giris" class="tamEkran">
+  <div class="girisKutu">
+    <img src="icons/icon-192.png" alt="" width="72" height="72">
+    <h1>Taksi Rehberi</h1>
+    <p class="ipucu">Şoför ve araç sahibi için ortak uygulama</p>
+    <div class="sekmeler ikiSekme" id="girisSekme">
+      <button data-s="giris" class="secili">Giriş yap</button>
+      <button data-s="kayit">Hesap aç</button>
+    </div>
+    <form id="girisForm" class="form">
+      <input name="ad" type="text" placeholder="Adın soyadın" autocomplete="name" hidden>
+      <input name="eposta" type="email" placeholder="E-posta" autocomplete="email" required>
+      <input name="sifre" type="password" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password" minlength="6" required>
+      <button class="orta sari" type="submit" id="girisBtn">GİRİŞ YAP</button>
+    </form>
+    <button id="sifremiUnuttum" class="baglanti">Şifremi unuttum</button>
+  </div>
+</section>
+
+<!-- ================= KURULUM ================= -->
+<section id="kurulum" class="tamEkran">
+  <div class="girisKutu">
+    <h1>Hoş geldin</h1>
+    <p>Uygulamayı nasıl kullanacaksın?</p>
+    <button id="kurSahip" class="dev sari">ARACIM VAR<small>Plaka sahibiyim, şoförlerimi yöneteceğim</small></button>
+    <button id="kurSofor" class="dev">ŞOFÖRÜM<small>Araç sahibinden aldığım davet kodu var</small></button>
+    <button id="kurYalniz" class="orta cizgili">Sadece kendi kazancımı takip edeceğim</button>
+    <button class="baglanti cikisBtn">Çıkış yap</button>
+  </div>
+</section>
+
+<!-- ================= ŞOFÖR UYGULAMASI ================= -->
+<div id="app">
   <header id="ust">
     <button id="vardiyaChip" class="chip">Vardiya kapalı</button>
     <span id="havaChip" class="chip sessiz">Hava…</span>
     <span id="hedefChip" class="chip sessiz">0 ₺</span>
+    <span class="chip sessiz kuyrukChip" hidden></span>
   </header>
   <div id="uyariBant" hidden></div>
 
-  <!-- HARİTA -->
   <section id="v-harita" class="gorunum aktif">
     <div id="harita"></div>
     <div id="haritaDugmeler">
@@ -43,7 +77,6 @@
     </div>
   </section>
 
-  <!-- VARDİYA -->
   <section id="v-vardiya" class="gorunum">
     <div class="kart buyuk">
       <div class="satir"><span>Vardiya</span><strong id="vSure">—</strong></div>
@@ -53,7 +86,6 @@
       <div class="satir kucuk"><span>Dolu km / boş km</span><span id="vKm">0 / 0</span></div>
       <div class="satir kucuk"><span>Son moladan beri</span><span id="vMola">—</span></div>
     </div>
-
     <button id="btnYolcu" class="dev sari">MÜŞTERİ BİNDİ</button>
     <div class="ikili">
       <button id="btnMola" class="orta">MOLA BAŞLAT</button>
@@ -61,12 +93,14 @@
     </div>
     <button id="btnVardiya" class="orta cizgili">VARDİYA BAŞLAT</button>
     <p class="ipucu">Sesle örnekler: "müşteri bindi", "350 lira kart", "mola", "mola bitti", "yakıt 800".</p>
-
     <h3>Bugünkü seferler</h3>
     <ul id="seferListe" class="liste"></ul>
   </section>
 
-  <!-- KAZANÇ -->
+  <section id="v-arac" class="gorunum">
+    <div id="sAracIcerik"><p class="ipucu">Yükleniyor…</p></div>
+  </section>
+
   <section id="v-kazanc" class="gorunum">
     <div class="sekmeler" id="donemSec">
       <button data-d="gun" class="secili">Bugün</button>
@@ -81,26 +115,32 @@
       <div class="satir kucuk"><span>Sefer / çalışma saati</span><span id="kSefer">—</span></div>
       <div class="satir kucuk"><span>Boş km oranı</span><span id="kBos">—</span></div>
     </div>
-
     <h3>Gider ekle</h3>
     <form id="giderForm" class="kart form">
       <div class="cipler" id="giderTur"></div>
       <input id="giderTutar" type="number" inputmode="decimal" placeholder="Tutar (₺)" required>
       <input id="giderNot" type="text" placeholder="Not (isteğe bağlı)">
+      <label class="fotoBtn">📷 FİŞ FOTOĞRAFI (isteğe bağlı)<input id="giderFis" type="file" accept="image/*" capture="environment" hidden></label>
+      <div id="giderFisOn" class="onizleme"></div>
       <button class="orta sari" type="submit">GİDERİ KAYDET</button>
     </form>
     <ul id="giderListe" class="liste"></ul>
-
+    <button id="btnSoforMuhasebe" class="orta cizgili">MUHASEBE PAKETİ İNDİR (Excel + fişler)</button>
     <h3>En iyi saatlerin</h3>
     <p class="ipucu">Senin seferlerinden: her saat diliminde kazandığın ortalama tutar.</p>
     <div id="saatGrafik" class="barlar"></div>
-
     <h3>En iyi bölgelerin</h3>
     <div id="bolgeGrafik" class="barlar"></div>
   </section>
 
-  <!-- AYARLAR -->
   <section id="v-ayar" class="gorunum">
+    <h3>Hesap</h3>
+    <div class="kart">
+      <div class="satir"><strong id="hesapAd">—</strong><span id="hesapEposta" class="kucuk"></span></div>
+      <button class="orta cizgili modDegistir" hidden>SAHİP EKRANINA GEÇ</button>
+      <button id="btnDaveteKatil" class="orta cizgili">DAVET KODU GİR</button>
+      <button class="orta cizgili cikisBtn">ÇIKIŞ YAP</button>
+    </div>
     <h3>Etkinlikler (maç, konser, fuar)</h3>
     <form id="etkinlikForm" class="kart form">
       <select id="eMekan"></select>
@@ -110,7 +150,6 @@
       <button class="orta sari" type="submit">ETKİNLİK EKLE</button>
     </form>
     <ul id="etkinlikListe" class="liste"></ul>
-
     <h3>Ayarlar</h3>
     <form id="ayarForm" class="kart form">
       <label>Vardiya tipi
@@ -131,25 +170,41 @@
       <button class="orta sari" type="submit">KAYDET</button>
     </form>
     <button id="btnBildirim" class="orta cizgili">BİLDİRİMLERE İZİN VER</button>
-
     <h3>Yedek</h3>
     <div class="ikili">
       <button id="btnYedekAl" class="orta cizgili">YEDEK İNDİR</button>
       <label class="orta cizgili dosyaBtn">YEDEK YÜKLE<input id="yedekDosya" type="file" accept=".json" hidden></label>
     </div>
     <button id="btnCsv" class="orta cizgili">SEFERLERİ EXCEL (CSV) İNDİR</button>
-    <p class="ipucu">Verilerin sadece bu telefonda saklanır. Haftada bir yedek indirmeni öneririm. Haritaya uzun basarak kendi noktanı ekleyebilirsin.</p>
+    <p class="ipucu">Araca bağlıysan seferlerin ve giderlerin sunucuda da saklanır, sadece sen görürsün. Haritaya uzun basarak kendi noktanı ekleyebilirsin.</p>
   </section>
 
-  <nav id="alt">
+  <nav id="alt" class="bes">
     <button data-v="harita" class="secili"><span>⌖</span>Harita</button>
     <button data-v="vardiya"><span>⏱</span>Vardiya</button>
+    <button data-v="arac" id="altArac"><span>🚖</span>Araç</button>
     <button data-v="kazanc"><span>₺</span>Kazanç</button>
     <button data-v="ayar"><span>⚙</span>Ayarlar</button>
   </nav>
 </div>
 
-<!-- Ücret giriş penceresi -->
+<!-- ================= SAHİP UYGULAMASI ================= -->
+<div id="sahipApp">
+  <header class="sahipUst">
+    <button id="plakaSec" class="plakaBtn"><span id="plakaYazi">Araç seç</span> ▾</button>
+    <span class="chip sessiz kuyrukChip" hidden></span>
+  </header>
+  <div id="plakaMenu" hidden></div>
+  <main id="sahipIcerik"></main>
+  <nav id="sahipAlt">
+    <button data-s="ozet" class="secili"><span>◉</span>Özet</button>
+    <button data-s="kira"><span>₺</span>Kira</button>
+    <button data-s="gider"><span>▤</span>Giderler</button>
+    <button data-s="arac"><span>🚖</span>Araç</button>
+    <button data-s="hesap"><span>⚙</span>Hesap</button>
+  </nav>
+</div>
+
 <dialog id="ucretDlg">
   <form method="dialog" id="ucretForm">
     <h2>Sefer bitti</h2>
@@ -163,7 +218,6 @@
   </form>
 </dialog>
 
-<!-- Özel nokta ekleme -->
 <dialog id="noktaDlg">
   <form method="dialog" id="noktaForm">
     <h2>Buraya nokta ekle</h2>
@@ -176,11 +230,19 @@
   </form>
 </dialog>
 
+<div id="rapor"></div>
 <div id="toast" role="status"></div>
 
+<script src="lib/supabase.js"></script>
+<script src="lib/jszip.min.js"></script>
 <script src="lib/leaflet.js"></script>
 <script src="lib/leaflet-heat.js"></script>
 <script src="data.js"></script>
+<script src="js/ayar.js"></script>
+<script src="js/cekirdek.js"></script>
 <script src="app.js"></script>
+<script src="js/sofor.js"></script>
+<script src="js/sahip.js"></script>
+<script src="js/ana.js"></script>
 </body>
 </html>

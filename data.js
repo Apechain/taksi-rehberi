@@ -77,4 +77,6 @@ const MEKANLAR = [
   { ad: 'Bostancı Gösteri Merkezi', lat: 40.9590, lng: 29.0950 },
 ];
 
-const GIDER_TURLERI = ['Kira', 'Yakıt', 'Yemek', 'Köprü / otoyol', 'Yıkama', 'Bakım', 'Diğer'];
+const GIDER_TURLERI = ['Yakıt', 'HGS', 'Yemek', 'Köprü / otoyol', 'Yıkama', 'Kira', 'Diğer'];
+const SAHIP_GIDER_TURLERI = ['Bakım', 'Lastik', 'Yedek parça', 'Kaza / onarım', 'Sigorta', 'Kasko', 'Muayene', 'Vergi / harç', 'Diğer'];
+const DEVIR_KONTROL = [['temiz', 'Araç temiz'], ['tup', 'Yangın tüpü yerinde'], ['stepne', 'Stepne ve kriko yerinde'], ['ilkyardim', 'İlk yardım çantası yerinde'], ['ruhsat', 'Ruhsat araçta'], ['taksimetre', 'Taksimetre çalışıyor']];

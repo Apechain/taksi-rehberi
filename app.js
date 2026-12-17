@@ -1,5 +1,7 @@
 'use strict';
+window.Rehber = { kancalar: {}, devirModu: false };
 {
+const R = window.Rehber;
 // ---------- Depolama ----------
 const ANAHTAR = 'taksiRehberi.v1';
 const VARSAYILAN_AYAR = { vardiyaTip: 'gunduz', vardiyaSaat: 12, hedef: 3000, molaAralik: 2, molaSure: 20, kiraTip: 'yok', kiraTutar: 0, nav: 'google', tema: 'oto', sesli: true, ekranAcik: true };
@@ -260,8 +262,8 @@ function vardiyaBaslat() {
 }
 function vardiyaBitir() {
   const v = vardiya(); if (!v) return;
+  if (acikSefer()) { toast('Önce açık seferi bitir'); return false; }
   if (molada(v)) v.molalar[v.molalar.length - 1].s = Date.now();
-  if (acikSefer()) { toast('Önce açık seferi bitir'); return; }
   v.son = Date.now(); S.aktifVardiya = null;
   kaydet(true); ekranKilidiBirak();
   const b = brut(seferlerVardiya(v));
@@ -271,7 +273,7 @@ function vardiyaBitir() {
 function seferlerVardiya(v) { return S.seferler.filter(s => s.s && s.b >= v.bas && (!v.son || s.b <= v.son)); }
 const brut = l => l.reduce((t, s) => t + (s.ucret || 0), 0);
 function yolcuBindi() {
-  if (!vardiya()) { vardiyaBaslat(); }
+  if (!vardiya()) { if (R.devirModu) { toast('Önce aracı teslim al'); kanca('devir', 'al'); return; } vardiyaBaslat(); }
   const v = vardiya();
   if (molada(v)) v.molalar[v.molalar.length - 1].s = Date.now();
   const s = { id: id(), b: Date.now(), s: null, km: 0, pLat: konum ? konum.lat : null, pLng: konum ? konum.lng : null };
@@ -281,13 +283,14 @@ function yolcuBindi() {
 function seferBitir(ucret, odeme) {
   let s = acikSefer();
   if (!s) { // binişi kaydetmeden doğrudan ücret girilirse
-    if (!vardiya()) vardiyaBaslat();
+    if (!vardiya() && !R.devirModu) vardiyaBaslat();
     s = { id: id(), b: Date.now(), km: 0, pLat: konum ? konum.lat : null, pLng: konum ? konum.lng : null };
     S.seferler.push(s);
   }
   s.s = Date.now(); s.ucret = ucret; s.odeme = odeme;
   s.dLat = konum ? konum.lat : null; s.dLng = konum ? konum.lng : null;
   S.acikSefer = null; kaydet(true);
+  kanca('sefer', s);
   toast(`${tl(ucret)} ${odeme} kaydedildi`); konus(`${Math.round(ucret)} lira kaydedildi`);
   hedefKontrol(); ciz();
 }
@@ -306,7 +309,7 @@ function sonMoladanBeri(v) {
 }
 $('#btnYolcu').onclick = () => { if (acikSefer()) ucretAc(); else yolcuBindi(); };
 $('#btnMola').onclick = () => molaDegistir();
-$('#btnVardiya').onclick = () => vardiya() ? vardiyaBitir() : vardiyaBaslat();
+$('#btnVardiya').onclick = () => { if (R.devirModu) kanca('devir', vardiya() ? 'et' : 'al'); else vardiya() ? vardiyaBitir() : vardiyaBaslat(); };
 $('#vardiyaChip').onclick = () => gorunum('vardiya');
 function ucretAc() { $('#ucretInput').value = ''; $('#ucretDlg').showModal(); setTimeout(() => $('#ucretInput').focus(), 50); }
 $('#ucretDlg').addEventListener('close', () => {
@@ -384,13 +387,13 @@ function sayiBul(m) {
 function komut(m) {
   m = m.toLocaleLowerCase('tr-TR');
   const sayi = sayiBul(m);
-  const gider = m.match(/yakıt|benzin|mazot|motorin|lpg|yemek|köprü|otoyol|yıkama|bakım|kira/);
+  const gider = m.match(/yakıt|benzin|mazot|motorin|lpg|hgs|yemek|köprü|otoyol|yıkama|bakım|kira/);
   if (/mola.*(bit|son)|moladan|devam/.test(m)) return molaDegistir(false);
   if (/mola/.test(m)) return molaDegistir(true);
   if (gider && sayi) {
     const g = gider[0];
-    const tur = /yakıt|benzin|mazot|motorin|lpg/.test(g) ? 'Yakıt' : g === 'yemek' ? 'Yemek' : /köprü|otoyol/.test(g) ? 'Köprü / otoyol' : g === 'yıkama' ? 'Yıkama' : g === 'bakım' ? 'Bakım' : 'Kira';
-    S.giderler.push({ id: id(), t: Date.now(), tur, tutar: sayi, not: 'sesle' }); kaydet(true);
+    const tur = /yakıt|benzin|mazot|motorin|lpg/.test(g) ? 'Yakıt' : g === 'yemek' ? 'Yemek' : /köprü|otoyol/.test(g) ? 'Köprü / otoyol' : g === 'yıkama' ? 'Yıkama' : g === 'hgs' ? 'HGS' : g === 'bakım' ? 'Diğer' : 'Kira';
+    const yeni = { id: T.uuid(), t: Date.now(), tur, tutar: sayi, not: 'sesle' }; S.giderler.push(yeni); kaydet(true); kanca('gider', yeni, null);
     toast(`${tur} ${tl(sayi)} gider kaydedildi`); konus(`${tur} ${Math.round(sayi)} lira gider kaydedildi`); return ciz();
   }
   if (sayi) {
@@ -398,8 +401,8 @@ function komut(m) {
     return seferBitir(sayi, odeme);
   }
   if (/bindi|aldım|yolcu|müşteri/.test(m)) return acikSefer() ? toast('Zaten açık sefer var') : yolcuBindi();
-  if (/vardiya.*(bit|kapat)/.test(m)) return vardiyaBitir();
-  if (/vardiya/.test(m)) return vardiya() ? toast('Vardiya zaten açık') : vardiyaBaslat();
+  if (/vardiya.*(bit|kapat)|teslim et/.test(m)) return R.devirModu ? kanca('devir', 'et') : vardiyaBitir();
+  if (/vardiya|teslim al/.test(m)) return vardiya() ? toast('Vardiya zaten açık') : R.devirModu ? kanca('devir', 'al') : vardiyaBaslat();
   toast('Anlaşılmadı: "' + m + '"'); konus('Anlaşılmadı');
 }
 $('#btnSes').onclick = () => {
@@ -479,7 +482,7 @@ function ciz() {
     by.classList.toggle('dolu', !!s); by.classList.toggle('sari', !s);
     const bm = $('#btnMola');
     bm.textContent = m ? 'MOLAYI BİTİR' : 'MOLA BAŞLAT'; bm.classList.toggle('aktifMola', !!m);
-    $('#btnVardiya').textContent = v ? 'VARDİYAYI BİTİR' : 'VARDİYA BAŞLAT';
+    $('#btnVardiya').textContent = R.devirModu ? (v ? 'ARACI TESLİM ET' : 'ARACI TESLİM AL') : (v ? 'VARDİYAYI BİTİR' : 'VARDİYA BAŞLAT');
     $('#seferListe').innerHTML = ls.slice().reverse().map(x => `<li><div><strong>${tl(x.ucret)}</strong> · ${esc(x.odeme || '')}<small>${hhmm(x.b)}–${hhmm(x.s)} · ${((x.km || 0) / 1000).toFixed(1)} km · ${esc(bolgeAdi(x))}</small></div><button class="sil" data-silsefer="${x.id}" aria-label="Sil">✕</button></li>`).join('') || '<li class="ipucu">Henüz sefer yok.</li>';
   }
   if (aktifGorunum === 'kazanc') kazancCiz();
@@ -487,6 +490,7 @@ function ciz() {
 $('#seferListe').addEventListener('click', e => {
   const b = e.target.closest('[data-silsefer]'); if (!b) return;
   if (!confirm('Bu sefer silinsin mi?')) return;
+  kanca('seferSil', b.dataset.silsefer);
   S.seferler = S.seferler.filter(s => s.id !== b.dataset.silsefer); kaydet(true); ciz();
 });
 function bolgeAdi(s) {
@@ -524,13 +528,14 @@ function kazancCiz() {
 }
 $('#giderListe').addEventListener('click', e => {
   const b = e.target.closest('[data-silgider]'); if (!b) return;
+  kanca('giderSil', b.dataset.silgider);
   S.giderler = S.giderler.filter(g => g.id !== b.dataset.silgider); kaydet(true); ciz();
 });
 $('#donemSec').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   donem = b.dataset.d; $$('#donemSec button').forEach(x => x.classList.toggle('secili', x === b)); ciz();
 });
-let giderTur = GIDER_TURLERI[1];
+let giderTur = GIDER_TURLERI[0];
 $('#giderTur').innerHTML = GIDER_TURLERI.map(g => `<button type="button" data-g="${esc(g)}" class="${g === giderTur ? 'secili' : ''}">${esc(g)}</button>`).join('');
 $('#giderTur').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -539,8 +544,10 @@ $('#giderTur').addEventListener('click', e => {
 $('#giderForm').addEventListener('submit', e => {
   e.preventDefault();
   const tutar = parseFloat($('#giderTutar').value); if (!(tutar > 0)) return;
-  S.giderler.push({ id: id(), t: Date.now(), tur: giderTur, tutar, not: $('#giderNot').value.trim() });
-  $('#giderTutar').value = ''; $('#giderNot').value = '';
+  const g = { id: T.uuid(), t: Date.now(), tur: giderTur, tutar, not: $('#giderNot').value.trim() };
+  S.giderler.push(g);
+  kanca('gider', g, $('#giderFis').files[0] || null);
+  $('#giderTutar').value = ''; $('#giderNot').value = ''; $('#giderFis').value = ''; $('#giderFisOn').innerHTML = '';
   kaydet(true); toast('Gider kaydedildi'); ciz();
 });
 
@@ -616,6 +623,22 @@ $('#btnCsv').onclick = () => {
 // ---------- Başlat ----------
 if (S.ayar.yaka) $('#yakaSec').value = S.ayar.yaka;
 temaUygula(); ayarDoldur(); etkinlikCiz(); oneriCiz(); ciz();
-konumBaslat(); havaGetir(); ekranKilidi();
 setInterval(oneriCiz, 5 * DK);
+
+// ---------- Dış bağlantı ----------
+function kanca(ad, ...a) { try { const f = R.kancalar[ad]; if (f) return f(...a); } catch (e) { console.error(e); } }
+let basladi = false;
+Object.assign(R, {
+  baslat() { if (basladi) { harita.invalidateSize(); return; } basladi = true; konumBaslat(); havaGetir(); ekranKilidi(); setTimeout(() => harita.invalidateSize(), 100); },
+  vardiyaBaslat, vardiyaBitir, vardiya, acikSefer, gorunum, ciz,
+  durum: () => S, kaydet,
+  birlestir(seferler, giderler) {
+    const sid = new Set(S.seferler.map(x => x.id)), gid = new Set(S.giderler.map(x => x.id));
+    let n = 0;
+    for (const x of seferler) if (!sid.has(x.id)) { S.seferler.push(x); n++; }
+    for (const x of giderler) if (!gid.has(x.id)) { S.giderler.push(x); n++; }
+    if (n) { kaydet(true); ciz(); }
+    return n;
+  },
+});
 }

@@ -1,6 +1,7 @@
-const SURUM = 'taksi-v1';
-const DOSYALAR = ['./', 'index.html', 'app.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  'lib/leaflet.css', 'lib/leaflet.js', 'lib/leaflet-heat.js'];
+const SURUM = 'taksi-v2';
+const DOSYALAR = ['./', 'index.html', 'app.css', 'yonetim.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
+  'js/ayar.js', 'js/cekirdek.js', 'js/sofor.js', 'js/sahip.js', 'js/ana.js',
+  'lib/leaflet.css', 'lib/leaflet.js', 'lib/leaflet-heat.js', 'lib/supabase.js', 'lib/jszip.min.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SURUM).then(c => Promise.all(DOSYALAR.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
@@ -9,15 +10,15 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== SURUM).map(x => caches.delete(x)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  // Harita karoları ve hava durumu: önce ağ
-  if (u.hostname.includes('tile.openstreetmap') || u.hostname.includes('open-meteo')) return;
-  // Uygulama dosyaları: ağdan güncelle, yoksa önbellek
+  const u = new URL(e.request.url);
+  const kendi = u.origin === self.location.origin;
+  const font = u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com';
+  if (!kendi && !font) return; // Supabase, harita, hava: doğrudan ağ
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok) { const k = r.clone(); caches.open(SURUM).then(c => c.put(e.request, k)); }
     return r;
-  }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
