@@ -151,11 +151,14 @@ async function guncellemeKontrol(elle) {
   } catch (e) { if (elle) toast('Kontrol edilemedi, internet bağlantını kontrol et'); }
 }
 async function guncelle() {
+  const b = document.getElementById('guncelBant'); if (b) { b.textContent = 'Güncelleniyor…'; b.disabled = true; }
+  const n = await T.kuyrukSayisi().catch(() => 0);
+  if (n) await T.isle().catch(() => {});
   try {
-    if (navigator.serviceWorker) { const l = await navigator.serviceWorker.getRegistrations(); for (const r of l) await r.update().catch(() => {}); }
+    if (navigator.serviceWorker) { const l = await navigator.serviceWorker.getRegistrations(); for (const r of l) await r.unregister().catch(() => {}); }
     if (window.caches) { for (const k of await caches.keys()) await caches.delete(k); }
   } catch (e) {}
-  location.reload();
+  location.replace(location.pathname + '?v=' + Date.now());
 }
 window.Ana.guncellemeKontrol = guncellemeKontrol;
 setTimeout(guncellemeKontrol, 3000);
@@ -163,6 +166,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 document.querySelectorAll('.surumYazi').forEach(e => { e.textContent = 'Sürüm ' + window.SURUM; });
 document.addEventListener('click', e => { if (e.target.closest('.guncelBtn')) guncellemeKontrol(true); });
 
+if (/[?&]v=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 // Oturum yoksa giriş ekranı
 sb.auth.getSession().then(({ data }) => { if (!data.session) ekran('giris'); });
 }

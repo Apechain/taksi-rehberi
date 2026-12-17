@@ -1,4 +1,4 @@
-const SURUM = 'taksi-v6';
+const SURUM = 'taksi-2026.12.18-1';
 const DOSYALAR = ['./', 'index.html', 'app.css', 'yonetim.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/ayar.js', 'js/cekirdek.js', 'js/rapor.js', 'js/sofor.js', 'js/sahip.js', 'js/ana.js',
   'lib/leaflet.css', 'lib/leaflet.js', 'lib/leaflet-heat.js', 'lib/supabase.js', 'lib/jszip.min.js', 'lib/exceljs.min.js'];
@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
   const kendi = u.origin === self.location.origin;
   const font = u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com';
   if (!kendi && !font) return; // Supabase, harita, hava: doğrudan ağ
-  e.respondWith(fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => {
+  e.respondWith(fetch(e.request.url, { cache: 'no-store', credentials: 'same-origin' }).then(r => {
     if (r.ok) { const k = r.clone(); caches.open(SURUM).then(c => c.put(e.request, k)); }
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));

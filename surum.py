@@ -1,0 +1,15 @@
+# Yeni sürüm: SURUM'u artırır ve index.html'deki dosya adreslerine ?v= ekler
+import re, datetime, sys
+yeni = sys.argv[1] if len(sys.argv) > 1 else datetime.datetime.now().strftime('%Y.%m.%d-%H%M')
+a = open('js/ayar.js').read()
+a = re.sub(r"window\.SURUM = '[^']*';", f"window.SURUM = '{yeni}';", a)
+open('js/ayar.js', 'w').write(a)
+h = open('index.html').read()
+h = re.sub(r'((?:src|href)="(?:js|lib)/[^"?]+\.(?:js|css))(?:\?v=[^"]*)?"', rf'\1?v={yeni}"', h)
+h = re.sub(r'((?:href)="(?:app|yonetim)\.css)(?:\?v=[^"]*)?"', rf'\1?v={yeni}"', h)
+h = re.sub(r'(src="(?:app|data)\.js)(?:\?v=[^"]*)?"', rf'\1?v={yeni}"', h)
+open('index.html', 'w').write(h)
+w = open('sw.js').read()
+w = re.sub(r"const SURUM = '[^']*';", f"const SURUM = 'taksi-{yeni}';", w)
+open('sw.js', 'w').write(w)
+print(yeni)
