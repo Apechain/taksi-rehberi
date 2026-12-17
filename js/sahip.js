@@ -644,7 +644,7 @@ window.Sahip = (() => {
         <p class="ipucu">Yenilemek ya da araç sınırını artırmak için:</p>
         <div class="bilgiKutu odemeBilgi">${esc(abone.odeme_bilgisi || '')}</div>
       </div>` : ''}
-      ${abone && abone.yonetici ? '<button class="orta" data-is="yonetimAc">${ikon('ozet')}<span>Yönetici paneli</span></button>' : ''}
+      ${abone && abone.yonetici ? '<button class="orta" data-is="yonetimAc">' + ikon('ozet') + '<span>Yönetici paneli</span></button>' : ''}
       <button class="orta cizgili" data-is="tanitimQr">${ikon('qr')}<span>Uygulamayı tanıt (QR)</span></button>
       <h3>Araçlarım</h3>
       <div class="aracKartlar">${araclar.map(a => `<button class="aracKart" data-sec="${a.id}"><span class="plaka">${esc(a.plaka)}</span><span>${esc([a.marka, a.model].filter(Boolean).join(' '))}</span></button>`).join('')}</div>
