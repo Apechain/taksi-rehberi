@@ -133,3 +133,5 @@ html[data-tema=koyu] .yesilBtn{color:#111}
 .gecmisFiltre label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--soluk)}
 .gecmisFiltre input{font-size:16px;padding:10px;border:1px solid var(--cizgi);border-radius:10px;background:var(--bg);color:var(--ink)}
 .zamanCizelgesi .ayBaslik{display:block;font-weight:800;font-size:15px;color:var(--sari2);padding:14px 4px 6px;border-bottom:2px solid var(--cizgi);text-transform:capitalize}
+
+#guncelBant{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:3000;background:var(--sari);color:#111;border:0;border-radius:14px;padding:16px;font-weight:800;font-size:16px;box-shadow:0 8px 24px #0007}

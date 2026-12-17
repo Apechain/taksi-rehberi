@@ -513,6 +513,8 @@ window.Sahip = (() => {
       <button class="orta cizgili" data-is="bildirimIzni">BİLDİRİMLERE İZİN VER</button>
       ${r.sofor.length ? '<button class="orta cizgili" data-is="soforMod">ŞOFÖR EKRANINA GEÇ</button>' : '<button class="orta cizgili" data-is="daveteKatil">BEN DE ŞOFÖRÜM (DAVET KODU GİR)</button>'}
       <button class="orta cizgili cikisBtn">ÇIKIŞ YAP</button>
+      <button class="orta cizgili guncelBtn">GÜNCELLEMEYİ KONTROL ET</button>
+      <p class="ipucu">Sürüm ${esc(window.SURUM || '')}</p>
       <p class="ipucu">Bildirimler uygulama açıkken ya da arka planda yakın zamanda açıkken gelir. Telefon uzun süre kilitliyse uygulamayı açınca "Dikkat edilecekler" listesinde görürsün.</p>`;
   }
 

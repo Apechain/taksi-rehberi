@@ -137,6 +137,32 @@ T.kuyrukSayisi().then(n => T.kuyrukDinleyici.forEach(f => f(n))).catch(() => {})
 addEventListener('offline', () => toast('İnternet yok. Kayıtlar telefonda bekleyecek.'));
 addEventListener('online', () => toast('İnternet geldi, kayıtlar gönderiliyor'));
 
+
+// ---------- Güncelleme kontrolü ----------
+async function guncellemeKontrol(elle) {
+  try {
+    const r = await fetch('js/ayar.js?k=' + Date.now(), { cache: 'no-store' });
+    const m = (await r.text()).match(/SURUM\s*=\s*'([^']+)'/);
+    if (m && m[1] !== window.SURUM) {
+      const b = document.getElementById('guncelBant') || document.createElement('button');
+      b.id = 'guncelBant'; b.textContent = 'Yeni sürüm hazır. Güncellemek için dokun.';
+      b.onclick = guncelle; document.body.appendChild(b);
+    } else if (elle) toast('Uygulama güncel (' + window.SURUM + ')');
+  } catch (e) { if (elle) toast('Kontrol edilemedi, internet bağlantını kontrol et'); }
+}
+async function guncelle() {
+  try {
+    if (navigator.serviceWorker) { const l = await navigator.serviceWorker.getRegistrations(); for (const r of l) await r.update().catch(() => {}); }
+    if (window.caches) { for (const k of await caches.keys()) await caches.delete(k); }
+  } catch (e) {}
+  location.reload();
+}
+window.Ana.guncellemeKontrol = guncellemeKontrol;
+setTimeout(guncellemeKontrol, 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') guncellemeKontrol(); });
+document.querySelectorAll('.surumYazi').forEach(e => { e.textContent = 'Sürüm ' + window.SURUM; });
+document.addEventListener('click', e => { if (e.target.closest('.guncelBtn')) guncellemeKontrol(true); });
+
 // Oturum yoksa giriş ekranı
 sb.auth.getSession().then(({ data }) => { if (!data.session) ekran('giris'); });
 }
