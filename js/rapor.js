@@ -231,5 +231,69 @@ window.Rapor = (() => {
   }
   const ayAdi = ay => new Date(ay + '-01T12:00').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
 
-  return { excel, gorsel, pdf, secimFormu, fisZip, ayAdi };
+  // ---------- QR ----------
+  const uygulamaAdresi = () => location.origin + location.pathname;
+  function qrTuval(metin, kutu = 8, kenar = 4) {
+    const q = qrcode(0, 'M'); q.addData(metin); q.make();
+    const n = q.getModuleCount(), boy = (n + kenar * 2) * kutu;
+    const c = document.createElement('canvas'); c.width = c.height = boy;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, boy, boy); x.fillStyle = '#111';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + kenar) * kutu, (r + kenar) * kutu, kutu, kutu);
+    return c;
+  }
+  // Tanıtım kartı (1080x1350 JPEG)
+  async function tanitimKarti(metin, secenek = {}) {
+    try { await document.fonts.load('800 40px Archivo'); await document.fonts.load('500 24px Archivo'); } catch (e) {}
+    const W = 1080, H = 1350, P = 72, F = 'Archivo, Arial, sans-serif';
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    x.fillStyle = '#111111'; x.fillRect(0, 0, W, H);
+    // Üst
+    x.fillStyle = '#ffc300'; x.font = `700 30px ${F}`; x.fillText(secenek.ust || 'ŞOFÖR VE ARAÇ SAHİBİ İÇİN', P, 110);
+    x.fillStyle = '#ffffff'; x.font = `800 92px ${F}`; x.fillText(secenek.baslik || 'Taksi Rehberi', P, 210);
+    x.fillStyle = '#bdbdbd'; x.font = `500 32px ${F}`;
+    const altSatir = secenek.alt || ['Kira, devir, bakım, ceza ve kazanç', 'tek uygulamada.'];
+    altSatir.forEach((t, i) => x.fillText(t, P, 270 + i * 44));
+    // Damalı şerit
+    for (let i = 0; i < W / 30; i++) { x.fillStyle = i % 2 ? '#111111' : '#ffc300'; x.fillRect(i * 30, 360, 30, 15); x.fillStyle = i % 2 ? '#ffc300' : '#111111'; x.fillRect(i * 30, 375, 30, 15); }
+    // Maddeler
+    const maddeler = secenek.maddeler || ['Fotoğraflı araç teslim alma / etme', 'Şoför başına kira ve borç takibi', 'Bakım, muayene, sigorta hatırlatma', 'Cezayı o saatteki şoföre otomatik yazar', 'Excel, PDF hesap özeti'];
+    x.font = `600 30px ${F}`;
+    maddeler.forEach((t, i) => { const y = 460 + i * 58; x.fillStyle = '#ffc300'; x.beginPath(); x.arc(P + 10, y - 10, 9, 0, 7); x.fill(); x.fillStyle = '#ffffff'; x.fillText(t, P + 38, y); });
+    // QR kutusu
+    const qr = qrTuval(metin, 10, 2), qb = 420, qx = W - P - qb, qy = 770;
+    x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect ? x.roundRect(qx - 24, qy - 24, qb + 48, qb + 48, 28) : x.rect(qx - 24, qy - 24, qb + 48, qb + 48); x.fill();
+    x.imageSmoothingEnabled = false; x.drawImage(qr, qx, qy, qb, qb);
+    // Sol alt metin
+    x.fillStyle = '#ffffff'; x.font = `800 46px ${F}`;
+    (secenek.cagri || ['Kameranla', 'okut,', 'hemen başla']).forEach((t, i) => x.fillText(t, P, 850 + i * 58));
+    x.fillStyle = '#ffc300'; x.font = `800 36px ${F}`; x.fillText(secenek.vurgu || '60 gün ücretsiz', P, 1050);
+    x.fillStyle = '#9a9a9a'; x.font = `500 22px ${F}`; x.fillText(metin.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), P, 1110);
+    // İmza
+    x.textAlign = 'right'; x.font = `800 24px ${F}`; const pg = x.measureText('PORTAKAL').width;
+    x.fillStyle = '#f57c00'; x.fillText('PORTAKAL', W - P, H - 60); x.font = `500 22px ${F}`; x.fillStyle = '#8a8a8a'; x.fillText('Powered by ', W - P - pg, H - 60);
+    x.textAlign = 'left';
+    return c;
+  }
+  async function qrGoster({ baslik, aciklama, metin, dosya, kart, paylasMetni }) {
+    const qr = qrTuval(metin, 10, 3);
+    const d = document.createElement('dialog'); d.className = 'formDlg qrDlg';
+    d.innerHTML = `<h2>${esc(baslik)}</h2>${aciklama ? `<p class="ipucu">${esc(aciklama)}</p>` : ''}<div class="qrKutu"></div>
+      <p class="qrAdres">${esc(metin)}</p>
+      <div class="ikili"><button class="orta sari" data-q="indir">${kart ? 'TANITIM KARTI İNDİR' : 'QR İNDİR'}</button><a class="orta waBtn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(paylasMetni || metin)}">WHATSAPP</a></div>
+      <button class="orta cizgili" data-q="kopyala">BAĞLANTIYI KOPYALA</button>
+      <form method="dialog"><button class="orta cizgili">KAPAT</button></form>`;
+    qr.className = 'qrResim'; d.querySelector('.qrKutu').appendChild(qr);
+    d.addEventListener('click', async e => {
+      const b = e.target.closest('[data-q]'); if (!b) return;
+      if (b.dataset.q === 'kopyala') { try { await navigator.clipboard.writeText(metin); toast('Bağlantı kopyalandı'); } catch (x) { toast(metin); } }
+      if (b.dataset.q === 'indir') {
+        const t = kart ? await tanitimKarti(metin, kart === true ? {} : kart) : qrTuval(metin, 16, 4);
+        indir(dosya + '.jpg', await new Promise(ok => t.toBlob(ok, 'image/jpeg', 0.93)));
+      }
+    });
+    d.addEventListener('close', () => d.remove());
+    document.body.appendChild(d); d.showModal();
+  }
+
+  return { qrTuval, tanitimKarti, qrGoster, uygulamaAdresi, excel, gorsel, pdf, secimFormu, fisZip, ayAdi };
 })();

@@ -452,9 +452,11 @@ window.Sahip = (() => {
         if (!v) return false;
         const { data, error } = await sb.rpc('davet_olustur', { p_arac: A, p_kira: v.kira, p_gecici: yedek, p_gecici_bitis: yedek ? v.bitis : null });
         if (error) throw error;
-        const link = location.origin + location.pathname;
-        const mesaj = `Taksi Rehberi davetin: ${plakasi(A)} aracı için kodun ${data}. Uygulama: ${link}`;
-        await T.form({ baslik: 'Davet kodu', ust: `<div class="davetBuyuk">${esc(data)}</div><p>Bu kodu şoföre ver. Uygulama adresi:<br><b>${esc(link)}</b></p><p><a class="orta sari waBtn" href="https://wa.me/?text=${encodeURIComponent(mesaj)}" target="_blank" rel="noopener">WHATSAPP İLE GÖNDER</a></p>`, alanlar: [], kaydet: 'TAMAM' });
+        const link = Rapor.uygulamaAdresi() + '?davet=' + encodeURIComponent(data);
+        await Rapor.qrGoster({ baslik: `Davet kodu: ${data}`, aciklama: `Şoför telefonunun kamerasıyla bu QR'ı okutsun ya da bağlantıyı açsın. Hesap açınca ${plakasi(A)} aracına kod kendiliğinden girilir. Kod 7 gün geçerli, tek kullanımlık.`,
+          metin: link, dosya: `davet-${plakasi(A).replace(/\s+/g, '')}-${data}`,
+          kart: { ust: 'ŞOFÖR DAVETİ', baslik: plakasi(A), alt: [`Davet kodun: ${data}`, 'Hesap aç, araca otomatik bağlan.'], maddeler: ['Fotoğraflı araç teslim alma / etme', 'Kira ödemesi ve borç takibi', 'Müşteri noktaları haritası', 'Sefer ve kazanç takibi', 'Arıza ve kayıp eşya bildirimi'], cagri: ['Kameranla', 'okut,', 'araca katıl'], vurgu: 'Kod: ' + data },
+          paylasMetni: `Taksi Rehberi davetin: ${plakasi(A)} aracı. Bu bağlantıyı aç, hesap aç ve araca otomatik katıl (kod: ${data}): ${link}` });
         return true;
       }
       case 'davetSil': { const { error } = await sb.from('davetler').delete().eq('kod', id); if (error) throw error; return true; }
@@ -520,6 +522,11 @@ window.Sahip = (() => {
         if (!v) return false; return guncelle('kayip_esyalar', id, { durum: 'teslim_edildi', teslim_notu: v.not });
       }
       case 'rapor': await rapor(); return false;
+      case 'tanitimQr':
+        await Rapor.qrGoster({ baslik: 'Taksi Rehberi', aciklama: 'Müşteri telefonunun kamerasıyla okutsun. Doğrudan hesap açma ekranı açılır, 60 gün ücretsiz dener.',
+          metin: Rapor.uygulamaAdresi() + '?kayit=1', dosya: 'taksi-rehberi-tanitim', kart: true,
+          paylasMetni: 'Taksi Rehberi: kira, devir, bakım, ceza ve kazanç takibi tek uygulamada. 60 gün ücretsiz dene: ' + Rapor.uygulamaAdresi() + '?kayit=1' });
+        return false;
       case 'yonetimAc': sekme = 'yonetim'; await ciz(); return false;
       case 'yonetimGeri': sekme = 'hesap'; sekmeIsaretle(); await ciz(); return false;
       case 'odemeBilgiDuzenle': {
@@ -596,6 +603,7 @@ window.Sahip = (() => {
         <div class="${say.ekSure ? 'uyariYazi' : ''}"><b>${say.ekSure}</b><span>ek sürede</span></div><div class="${say.bitti ? 'negatif' : ''}"><b>${say.bitti}</b><span>bitti</span></div>
       </div>
       <div class="kart"><div class="satir"><strong>Ödeme bilgisi</strong><button class="kucukBtn" data-is="odemeBilgiDuzenle">Düzenle</button></div><div class="bilgiKutu odemeBilgi">${esc(abone && abone.odeme_bilgisi || '')}</div><p class="ipucu">Sahipler bu yazıyı abonelik ekranında ve süre bitince görür.</p></div>
+      <button class="orta sari" data-is="tanitimQr">▦ MÜŞTERİYE GÖSTER (QR)</button>
       <h3>Sahipler</h3>
       ${yonetimListe.map(x => { const [d, dy] = durumu(x); const k = T.gunKaldi(x.bitis); return `<div class="kart aboneKart ${d}">
         <div class="satir"><strong>${esc(x.ad || 'İsimsiz')}</strong><span class="rozet ${d === 'aktif' ? 'cozuldu' : d === 'deneme' ? 'bekliyor' : 'acik'}">${dy}</span></div>
@@ -623,6 +631,7 @@ window.Sahip = (() => {
         <div class="bilgiKutu odemeBilgi">${esc(abone.odeme_bilgisi || '')}</div>
       </div>` : ''}
       ${abone && abone.yonetici ? '<button class="orta sari" data-is="yonetimAc">YÖNETİCİ PANELİ</button>' : ''}
+      <button class="orta cizgili" data-is="tanitimQr">▦ UYGULAMAYI TANIT (QR)</button>
       <h3>Araçlarım</h3>
       <div class="aracKartlar">${araclar.map(a => `<button class="aracKart" data-sec="${a.id}"><span class="plaka">${esc(a.plaka)}</span><span>${esc([a.marka, a.model].filter(Boolean).join(' '))}</span></button>`).join('')}</div>
       <button class="orta sari" data-is="aracEkle">+ ARAÇ EKLE</button>

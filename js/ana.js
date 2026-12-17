@@ -4,6 +4,10 @@
 const { sb, $, esc, toast, hata, durum } = T;
 const ekran = ad => { document.body.dataset.ekran = ad; };
 let girisModu = 'giris';
+// QR ile gelen: ?davet=KOD ya da ?kayit=1
+const adresParam = new URLSearchParams(location.search);
+if (adresParam.get('davet')) localStorage.setItem('bekleyenDavet', adresParam.get('davet').toUpperCase());
+const kayitIstegi = adresParam.has('kayit') || adresParam.has('davet');
 let roller = { sahip: [], sofor: [] };
 
 // ---------- Giriş / kayıt ----------
@@ -78,6 +82,13 @@ async function acilis() {
   if (mod === 'sofor' && !soforVar && localStorage.getItem('yalniz') !== '1') mod = null;
   if (!mod) mod = sahipVar ? 'sahip' : (soforVar || localStorage.getItem('yalniz') === '1') ? 'sofor' : null;
   document.querySelectorAll('.modDegistir').forEach(b => { b.hidden = !(sahipVar && (soforVar)); });
+  const bekleyen = localStorage.getItem('bekleyenDavet');
+  if (bekleyen) {
+    ekran(mod ? (mod === 'sahip' ? 'sahip' : 'sofor') : 'kurulum');
+    if (mod) modAc(mod);
+    setTimeout(async () => { if (await daveteKatilForm()) { await rolleriYukle(); modAc('sofor'); } else localStorage.removeItem('bekleyenDavet'); }, 400);
+    return;
+  }
   if (!mod) { ekran('kurulum'); return; }
   modAc(mod);
 }
@@ -119,7 +130,7 @@ async function aracEkleForm() {
 }
 async function daveteKatilForm() {
   const v = await T.form({ baslik: 'Davet kodu', aciklama: 'Araç sahibinin sana verdiği 6 haneli kodu yaz ve vardiya saatlerini gir.', alanlar: [
-    { ad: 'kod', etiket: 'Kod', zorunlu: true },
+    { ad: 'kod', etiket: 'Kod', zorunlu: true, deger: localStorage.getItem('bekleyenDavet') || '' },
     { ad: 'bas', etiket: 'Vardiyan kaçta başlıyor?', tur: 'saat', zorunlu: true },
     { ad: 'bit', etiket: 'Kaçta bitiyor?', tur: 'saat', zorunlu: true },
   ], kaydet: 'KATIL' });
@@ -127,6 +138,7 @@ async function daveteKatilForm() {
   if (!v.bas || !v.bit || v.bas === v.bit) { toast('Vardiyanın başlangıç ve bitiş saatini gir'); return daveteKatilForm(); }
   const { error } = await sb.rpc('davete_katil', { p_kod: v.kod, p_bas: v.bas, p_bit: v.bit });
   if (error) { toast(error.message); return false; }
+  localStorage.removeItem('bekleyenDavet');
   try { const S = Rehber.durum(); Object.assign(S.ayar, { vardiyaBas: v.bas, vardiyaBit: v.bit, vardiyaSaat: T.vardiyaSure(v.bas, v.bit), vardiyaTip: T.vardiyaTipi(v.bas) }); Rehber.kaydet(true); } catch (e) {}
   toast('Araca katıldın'); return true;
 }
@@ -173,6 +185,10 @@ document.querySelectorAll('.surumYazi').forEach(e => { e.textContent = 'Sürüm 
 document.addEventListener('click', e => { if (e.target.closest('.guncelBtn')) guncellemeKontrol(true); });
 
 if (/[?&]v=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+// QR ile gelen yeni kullanıcı: doğrudan "Hesap aç"
+if (localStorage.getItem('bekleyenDavet')) { const p = document.querySelector('.davetliBilgi'); if (p) p.hidden = false; }
+if (kayitIstegi) setTimeout(() => { const b = document.querySelector('#girisSekme [data-s="kayit"]'); if (b) b.click(); }, 0);
+if (/[?&](davet|kayit)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 // Oturum yoksa giriş ekranı
 sb.auth.getSession().then(({ data }) => { if (!data.session) ekran('giris'); });
 }

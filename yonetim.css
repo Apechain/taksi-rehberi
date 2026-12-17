@@ -166,3 +166,10 @@ html[data-tema=koyu] .yesilBtn{color:#111}
 .aboneKart{border-left:6px solid var(--cizgi)}
 .aboneKart.aktif{border-left-color:var(--yesil)}.aboneKart.deneme{border-left-color:var(--sari)}.aboneKart.ekSure{border-left-color:var(--sari2)}.aboneKart.bitti{border-left-color:var(--kirmizi)}
 .aboneKart .notlar{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:6px 8px;margin:6px 0}
+
+/* QR */
+.qrDlg{text-align:center}
+.qrKutu{background:#fff;border-radius:18px;padding:10px;margin:6px auto 4px;width:min(100%,320px)}
+.qrResim{width:100%;height:auto;image-rendering:pixelated;display:block}
+.qrAdres{font-size:13px;color:var(--soluk);word-break:break-all;margin:6px 0}
+.davetliBilgi{background:var(--sari);color:#111;border-radius:12px;padding:10px 12px;font-weight:700}

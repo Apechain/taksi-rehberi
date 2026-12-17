@@ -1,7 +1,7 @@
-const SURUM = 'taksi-2026.12.18-5';
+const SURUM = 'taksi-2026.12.18-6';
 const DOSYALAR = ['./', 'index.html', 'app.css', 'yonetim.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/ayar.js', 'js/cekirdek.js', 'js/rapor.js', 'js/sofor.js', 'js/sahip.js', 'js/ana.js',
-  'lib/leaflet.css', 'lib/leaflet.js', 'lib/leaflet-heat.js', 'lib/supabase.js', 'lib/jszip.min.js', 'lib/exceljs.min.js'];
+  'lib/leaflet.css', 'lib/leaflet.js', 'lib/leaflet-heat.js', 'lib/supabase.js', 'lib/jszip.min.js', 'lib/qrcode.js', 'lib/exceljs.min.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SURUM).then(c => Promise.all(DOSYALAR.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
