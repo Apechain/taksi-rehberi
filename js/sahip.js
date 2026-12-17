@@ -165,11 +165,12 @@ window.Sahip = (() => {
       <div class="kart"><div class="net"><span>Toplam alacak</span><strong class="${toplamBorc > 0 ? 'negatif' : ''}">${tl(toplamBorc)}</strong><small>${Object.keys(ozet).length} şoför</small></div></div>
       ${bekleyen.length ? `<h3>Onay bekleyen ödemeler</h3><ul class="liste">${bekleyen.map(p => `<li><div><strong>${tl(p.tutar)}</strong> · ${esc(ad(p.sofor_id))}<small>${secili === 'hepsi' ? esc(plakasi(p.arac_id)) + ' · ' : ''}${T.tarihSaat(p.tarih)}${p.aciklama ? ' · ' + esc(p.aciklama) : ''}</small></div><div class="dugmeler"><button class="kucukBtn yesilBtn" data-is="onay" data-id="${p.id}">Onayla</button><button class="kucukBtn" data-is="ret" data-id="${p.id}">Reddet</button></div></li>`).join('')}</ul>` : ''}
       <h3>Şoför başına</h3>
+      <p class="ipucu">Şoför ödemeyi uygulamadan bildirirse yukarıda "Onay bekleyen" olarak çıkar, sadece Onayla'ya basarsın. <b>Elden ödeme gir</b> sadece şoför bildirmediyse kullanılır.</p>
       ${Object.values(ozet).map(o => `<div class="kart">
         <div class="satir"><strong>${esc(ad(o.b.sofor_id))}${o.b.aktif ? '' : ' <span class="rozet">ayrıldı</span>'}${o.b.gecici ? ' <span class="rozet bekliyor">yedek</span>' : ''}</strong><strong class="${o.kira - o.odenen > 0 ? 'negatif' : ''}">${tl(o.kira - o.odenen)}</strong></div>
         <div class="satir kucuk"><span>${secili === 'hepsi' ? esc(plakasi(o.b.arac_id)) + ' · ' : ''}Vardiya başı ${tl(o.b.kira_tutari)}</span><span>${o.vardiya} vardiya · ${tl(o.kira)}</span></div>
         <div class="satir kucuk"><span>Onaylı ödeme ${tl(o.odenen)}</span><span>${o.bekleyen ? 'bekleyen ' + tl(o.bekleyen) : ''}</span></div>
-        <div class="ikili"><button class="orta sari" data-is="odemeAl" data-arac="${o.b.arac_id}" data-sofor="${o.b.sofor_id}">ÖDEME ALDIM</button><button class="orta cizgili" data-is="kiraTutar" data-id="${o.b.id}" data-tutar="${o.b.kira_tutari}">KİRAYI DEĞİŞTİR</button></div>
+        <div class="ikili"><button class="orta cizgili" data-is="odemeAl" data-arac="${o.b.arac_id}" data-sofor="${o.b.sofor_id}">ELDEN ÖDEME GİR</button><button class="orta cizgili" data-is="kiraTutar" data-id="${o.b.id}" data-tutar="${o.b.kira_tutari}">KİRAYI DEĞİŞTİR</button></div>
       </div>`).join('') || '<p class="ipucu">Henüz şoför yok. Araç sekmesinden davet kodu oluştur.</p>'}
       <h3>Son vardiya kiraları</h3>
       <p class="ipucu">O vardiya için farklı anlaştıysanız tutara dokunup düzeltebilirsin.</p>
@@ -370,11 +371,20 @@ window.Sahip = (() => {
     const A = secili;
     switch (is) {
       case 'aracEkle': return aracEkle();
-      case 'onay': return guncelle('kira_odemeleri', id, { durum: 'onaylandi' });
+      case 'onay': {
+        const { data: p } = await sb.from('kira_odemeleri').select('*').eq('id', id).maybeSingle();
+        if (p) {
+          const { data: ayni } = await sb.from('kira_odemeleri').select('tutar, tarih').eq('arac_id', p.arac_id).eq('sofor_id', p.sofor_id).eq('durum', 'onaylandi').eq('tutar', p.tutar).gte('tarih', new Date(Date.parse(p.tarih) - 2 * 864e5).toISOString());
+          if (ayni && ayni.length && !(await T.onayla(`Bu şoförden ${T.tarihSaat(ayni[0].tarih)} tarihinde aynı tutarda (${tl(p.tutar)}) onaylı bir ödeme zaten kayıtlı. Bu aynı ödemeyse Reddet demelisin, yoksa iki kez sayılır. Yine de onaylansın mı?`, 'EVET, AYRI ÖDEME'))) return false;
+        }
+        return guncelle('kira_odemeleri', id, { durum: 'onaylandi' });
+      }
       case 'ret': return guncelle('kira_odemeleri', id, { durum: 'reddedildi' });
       case 'odemeSil': if (await T.onayla('Bu ödeme kaydı silinsin mi?', 'SİL')) return T.kuyrugaEkle({ tablo: 'kira_odemeleri', tur: 'delete', esit: { id } }); return false;
       case 'odemeAl': {
-        const v = await T.form({ baslik: 'Ödeme aldım', aciklama: 'Kayıt onaylı olarak eklenir ve borçtan düşülür.', alanlar: [{ ad: 'tutar', etiket: 'Tutar (₺)', tur: 'sayi', zorunlu: true }, { ad: 'aciklama', etiket: 'Not' }] });
+        const { data: bek } = await sb.from('kira_odemeleri').select('tutar').eq('arac_id', b.dataset.arac).eq('sofor_id', b.dataset.sofor).eq('durum', 'bekliyor');
+        if (bek && bek.length && !(await T.onayla(`Bu şoförün onay bekleyen ${bek.length} ödeme bildirimi var (${bek.map(x => tl(x.tutar)).join(', ')}). Aynı ödemeyse onu onaylaman yeterli; burada tekrar girersen iki kez sayılır. Yine de ayrı bir ödeme olarak girilsin mi?`, 'EVET, AYRI ÖDEME'))) return false;
+        const v = await T.form({ baslik: 'Elden ödeme gir', aciklama: 'Şoförün uygulamadan bildirmediği bir ödemeyi kaydeder. Onaylı olarak eklenir ve borçtan düşülür.', alanlar: [{ ad: 'tutar', etiket: 'Tutar (₺)', tur: 'sayi', zorunlu: true }, { ad: 'aciklama', etiket: 'Not' }] });
         if (!v || !(v.tutar > 0)) return false;
         return T.kuyrugaEkle({ tablo: 'kira_odemeleri', tur: 'insert', veri: { id: T.uuid(), arac_id: b.dataset.arac, sofor_id: b.dataset.sofor, tutar: v.tutar, aciklama: v.aciklama || null, durum: 'onaylandi' } });
       }
