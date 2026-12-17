@@ -128,3 +128,8 @@ html[data-tema=koyu] .yesilBtn{color:#111}
   #rapor th,#rapor td{border:1px solid #999;padding:4px 6px;text-align:left}
   #rapor th{background:#eee}
 }
+
+/* Geçmiş kayıtlar */
+.gecmisFiltre label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--soluk)}
+.gecmisFiltre input{font-size:16px;padding:10px;border:1px solid var(--cizgi);border-radius:10px;background:var(--bg);color:var(--ink)}
+.zamanCizelgesi .ayBaslik{display:block;font-weight:800;font-size:15px;color:var(--sari2);padding:14px 4px 6px;border-bottom:2px solid var(--cizgi);text-transform:capitalize}

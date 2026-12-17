@@ -331,9 +331,21 @@ window.Sahip = (() => {
 
       ${bolum('devir', 'Devir geçmişi', '', `<ul class="liste">${devirler.map(d => { const eksik = [...DEVIR_KONTROL.filter(([k]) => d.bas_kontrol && Object.keys(d.bas_kontrol).length && !d.bas_kontrol[k]).map(([, y]) => y)]; return `<li><div><strong>${esc(ad(d.sofor_id))}</strong> · ${T.tarihSaat(d.baslangic)} → ${d.bitis ? T.tarihSaat(d.bitis) : '<b>devam ediyor</b>'}<small>${d.bas_km ?? '—'} → ${d.bit_km ?? '—'} km${d.bit_km && d.bas_km ? ' (' + (d.bit_km - d.bas_km).toLocaleString('tr-TR') + ' km)' : ''} · yakıt ${Sofor.yakitYazi(d.bas_yakit)} → ${Sofor.yakitYazi(d.bit_yakit)}${eksik.length ? ' · <span class="negatif">Eksik: ' + esc(eksik.join(', ')) + '</span>' : ''}${d.bas_not ? '<br>Alırken: ' + esc(d.bas_not) : ''}${d.bit_not ? '<br>Bırakırken: ' + esc(d.bit_not) : ''}</small><div class="fotoSatir">${T.fotoHtml(d.bas_fotolar)}</div>${(d.bit_fotolar || []).length ? `<div class="fotoSatir">${T.fotoHtml(d.bit_fotolar)}</div>` : ''}</div></li>`; }).join('') || '<li class="ipucu">Henüz devir yok.</li>'}</ul>`)}
 
+      ${bolum('gecmis', 'Geçmiş kayıtlar', '', `<p class="ipucu">Seçtiğin tarihler arasındaki tüm kayıtlar: giderler, arızalar, cezalar, devirler, izinler, kayıp eşyalar.</p>
+        <div class="gecmisFiltre">
+          <select id="gecmisAralik" class="tamSec">${[['son3', 'Son 3 ay'], ['son12', 'Son 12 ay'], ['buyil', 'Bu yıl'], ['gecenyil', 'Geçen yıl'], ['hepsi', 'Tüm kayıtlar'], ['ozel', 'Tarih seçerek']].map(([d, y]) => `<option value="${d}"${gecmisSecim.aralik === d ? ' selected' : ''}>${y}</option>`).join('')}</select>
+          <div class="ikili ozelTarih"${gecmisSecim.aralik === 'ozel' ? '' : ' hidden'}><label>Başlangıç<input id="gecmisBas" type="date" value="${esc(gecmisSecim.bas)}"></label><label>Bitiş<input id="gecmisBit" type="date" value="${esc(gecmisSecim.bit)}"></label></div>
+          <select id="gecmisTur" class="tamSec">${['hepsi', 'Gider', 'Arıza', 'Ceza', 'Devir', 'İzin', 'Kayıp eşya'].map(t => `<option value="${t}">${t === 'hepsi' ? 'Tüm kayıt türleri' : t}</option>`).join('')}</select>
+          <button class="orta sari" data-is="gecmisGoster">GÖSTER</button>
+        </div>
+        <div id="gecmisSonuc"></div>`)}
+
       <button class="orta cizgili" data-is="rapor">ARAÇ GEÇMİŞ RAPORU İNDİR</button>
       <button class="orta cizgili tehlike" data-is="aracSil">ARACI SİL</button>`;
   }
+  kok().addEventListener('change', e => {
+    if (e.target.id === 'gecmisAralik') { const o = kok().querySelector('.ozelTarih'); if (o) o.hidden = e.target.value !== 'ozel'; }
+  });
   // Fotoğrafa dokununca büyüt
   document.addEventListener('click', e => {
     const i = e.target.closest('img.kucukFoto'); if (!i || !i.src || i.closest('.formDlg')) return;
@@ -459,6 +471,9 @@ window.Sahip = (() => {
         if (!v) return false; return guncelle('kayip_esyalar', id, { durum: 'teslim_edildi', teslim_notu: v.not });
       }
       case 'rapor': await rapor(); return false;
+      case 'gecmisGoster':
+        gecmisSecim = { aralik: $('#gecmisAralik').value, bas: $('#gecmisBas').value, bit: $('#gecmisBit').value };
+        await gecmisGoster(); return false;
       case 'aracSil': {
         const a = arac();
         const v = await T.form({ baslik: 'Aracı sil', aciklama: `${a.plaka} ve ona ait TÜM kayıtlar (vardiyalar, kira, giderler, fotoğraf kayıtları) kalıcı olarak silinir. Geri alınamaz. Onaylamak için plakayı yaz.`, alanlar: [{ ad: 'p', etiket: 'Plaka', zorunlu: true }], kaydet: 'KALICI SİL' });
@@ -501,21 +516,104 @@ window.Sahip = (() => {
       <p class="ipucu">Bildirimler uygulama açıkken ya da arka planda yakın zamanda açıkken gelir. Telefon uzun süre kilitliyse uygulamayı açınca "Dikkat edilecekler" listesinde görürsün.</p>`;
   }
 
+  // ---------- Tarih aralığı ----------
+  function aralikAlanlari(varsayilan = 'hepsi') {
+    return [
+      { ad: 'aralik', etiket: 'Dönem', tur: 'secim', deger: varsayilan, secenekler: [['hepsi', 'Tüm kayıtlar'], ['son3', 'Son 3 ay'], ['son12', 'Son 12 ay'], ['buyil', 'Bu yıl'], ['gecenyil', 'Geçen yıl'], ['ozel', 'Tarih seçerek']] },
+      { ad: 'bas', etiket: 'Başlangıç (Tarih seçerek için)', tur: 'tarih' },
+      { ad: 'bit', etiket: 'Bitiş (Tarih seçerek için)', tur: 'tarih', deger: T.bugunStr() },
+    ];
+  }
+  // [bas, bit) döner; bit hariç. Her biri { iso, gun } ya da null
+  function aralikCoz(v) {
+    const d = new Date(), yil = d.getFullYear();
+    const nok = dt => dt ? { iso: dt.toISOString(), gun: dt.toLocaleDateString('sv-SE') } : null;
+    const gunSonu = str => { const x = new Date(str + 'T00:00:00'); x.setDate(x.getDate() + 1); return x; };
+    switch (v.aralik) {
+      case 'son3': return [nok(new Date(yil, d.getMonth() - 3, d.getDate())), null];
+      case 'son12': return [nok(new Date(yil - 1, d.getMonth(), d.getDate())), null];
+      case 'buyil': return [nok(new Date(yil, 0, 1)), null];
+      case 'gecenyil': return [nok(new Date(yil - 1, 0, 1)), nok(new Date(yil, 0, 1))];
+      case 'ozel':
+        if (!v.bas || !v.bit) { toast('Başlangıç ve bitiş tarihini seç'); return null; }
+        if (v.bit < v.bas) { toast('Bitiş, başlangıçtan önce olamaz'); return null; }
+        return [nok(new Date(v.bas + 'T00:00:00')), nok(gunSonu(v.bit))];
+      default: return [null, null];
+    }
+  }
+  function aralikYazi(v, bas, bit) {
+    if (v.aralik === 'hepsi') return 'tüm kayıtlar';
+    const son = bit ? new Date(Date.parse(bit.gun + 'T12:00') - 864e5) : new Date();
+    return `${bas ? T.tarih(bas.gun) : 'başlangıç'} – ${T.tarih(son)}`;
+  }
+
+  // ---------- Geçmiş kayıtlar (uygulama içinde) ----------
+  let gecmisSecim = { aralik: 'son3', bas: '', bit: T.bugunStr() };
+  async function gecmisGoster() {
+    const A = secili, kutu = $('#gecmisSonuc'); if (!kutu) return;
+    const ar0 = aralikCoz(gecmisSecim); if (!ar0) return;
+    const [bas, bit] = ar0;
+    kutu.innerHTML = '<p class="ipucu">Yükleniyor…</p>';
+    const tz = (q, k) => { if (bas) q = q.gte(k, bas.iso); if (bit) q = q.lt(k, bit.iso); return q; };
+    const tg = (q, k) => { if (bas) q = q.gte(k, bas.gun); if (bit) q = q.lt(k, bit.gun); return q; };
+    try {
+      const [g, ar, cz, ke, dv, iz, ek] = await Promise.all([
+        tg(sb.from('sahip_giderleri').select('*').eq('arac_id', A), 'tarih'),
+        tz(sb.from('arizalar').select('*').eq('arac_id', A), 'zaman'),
+        tz(sb.from('cezalar').select('*').eq('arac_id', A), 'zaman'),
+        tz(sb.from('kayip_esyalar').select('*').eq('arac_id', A), 'zaman'),
+        tz(sb.from('vardiyalar').select('*').eq('arac_id', A), 'baslangic'),
+        tg(sb.from('izinler').select('*').eq('arac_id', A), 'bas_tarih'),
+        ekipHaritasi([A]),
+      ]);
+      const h = [g, ar, cz, ke, dv, iz].find(r => r.error); if (h) throw h.error;
+      const ad = id => ek[id] || '—';
+      const olay = [];
+      for (const x of g.data) olay.push({ t: Date.parse(x.tarih + 'T12:00'), tur: 'Gider', sinif: '', baslik: `${x.tur} · ${tl(x.tutar)}`, alt: [x.aciklama, x.km ? x.km.toLocaleString('tr-TR') + ' km' : ''].filter(Boolean).join(' · '), foto: [x.fis_foto] });
+      for (const x of ar.data) olay.push({ t: Date.parse(x.zaman), tur: 'Arıza', sinif: x.durum === 'acik' ? 'acik' : 'cozuldu', baslik: x.aciklama, alt: `${ad(x.bildiren)} · ${x.durum === 'acik' ? 'açık' : 'çözüldü'}${x.cozum_notu ? ' · ' + x.cozum_notu : ''}`, foto: x.fotolar });
+      for (const x of cz.data) olay.push({ t: Date.parse(x.zaman), tur: 'Ceza', sinif: 'bekliyor', baslik: `${x.tur === 'hgs' ? 'HGS' : x.tur === 'trafik' ? 'Trafik' : 'Diğer'} · ${tl(x.tutar)}`, alt: `${x.sofor_id ? ad(x.sofor_id) : 'şoför yok'}${x.aciklama ? ' · ' + x.aciklama : ''}`, foto: [x.foto] });
+      for (const x of ke.data) olay.push({ t: Date.parse(x.zaman), tur: 'Kayıp eşya', sinif: '', baslik: x.aciklama, alt: `bulan ${ad(x.bulan)}${x.teslim_notu ? ' · ' + x.teslim_notu : ''}`, foto: [x.foto] });
+      for (const x of dv.data) olay.push({ t: Date.parse(x.baslangic), tur: 'Devir', sinif: '', baslik: `${ad(x.sofor_id)} teslim aldı`, alt: `${x.bas_km ?? '—'} → ${x.bit_km ?? '—'} km${x.bitis ? ' · ' + T.tarihSaat(x.bitis) + "'de bıraktı" : ' · devam ediyor'}${x.bas_not ? ' · ' + x.bas_not : ''}${x.bit_not ? ' · ' + x.bit_not : ''}`, foto: [...(x.bas_fotolar || []), ...(x.bit_fotolar || [])] });
+      for (const x of iz.data) olay.push({ t: Date.parse(x.bas_tarih + 'T12:00'), tur: 'İzin', sinif: '', baslik: `${ad(x.sofor_id)} · ${T.tarih(x.bas_tarih)} – ${T.tarih(x.bit_tarih)}`, alt: Sofor.durumYazi(x.durum) + (x.yedek_not ? ' · Yedek: ' + x.yedek_not : ''), foto: [] });
+      olay.sort((p, q) => q.t - p.t);
+      const filtre = $('#gecmisTur') ? $('#gecmisTur').value : 'hepsi';
+      const l = filtre === 'hepsi' ? olay : olay.filter(o => o.tur === filtre);
+      let sonAy = '';
+      kutu.innerHTML = `<p class="ipucu">${l.length} kayıt · ${esc(aralikYazi(gecmisSecim, bas, bit))}</p>`;
+      // ul içine yerleştir
+      const ul = document.createElement('ul'); ul.className = 'liste zamanCizelgesi';
+      sonAy = '';
+      ul.innerHTML = l.map(o => {
+        const ay = new Date(o.t).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+        const ust = ay !== sonAy ? `<li class="ayBaslik">${esc(ay)}</li>` : ''; sonAy = ay;
+        return `${ust}<li><div><strong><span class="rozet ${o.sinif}">${esc(o.tur)}</span> ${esc(o.baslik)}</strong><small>${T.tarihSaat(o.t)}${o.alt ? ' · ' + esc(o.alt) : ''}</small><div class="fotoSatir">${T.fotoHtml(o.foto)}</div></div></li>`;
+      }).join('') || '<li class="ipucu">Bu dönemde kayıt yok.</li>';
+      kutu.appendChild(ul);
+      T.fotolariYukle(kutu);
+    } catch (e) { kutu.innerHTML = `<p class="ipucu">Kayıtlar alınamadı: ${esc(e.message || e)}</p>`; }
+  }
+
   // ---------- Araç geçmiş raporu (PDF / JPEG / Excel) ----------
   async function rapor() {
     const a = arac(), A = a.id;
     const v = await T.form({ baslik: 'Araç geçmiş raporu', aciklama: `${a.plaka} için bakım, onarım, arıza ve km geçmişi. Aracı satarken ya da servise giderken kullanabilirsin.`, kaydet: 'İNDİR', alanlar: [
+      ...aralikAlanlari(),
       { ad: 'ne', etiket: 'İndirilecekler', tur: 'cokluonay', deger: { pdf: true }, secenekler: [['pdf', 'PDF'], ['jpeg', 'Görsel (JPEG)'], ['excel', 'Excel tablosu (.xlsx)']] }] });
     if (!v) return;
     const ne = v.ne; if (!ne.pdf && !ne.jpeg && !ne.excel) { toast('Bir şey seçmedin'); return; }
+    const ar0 = aralikCoz(v); if (!ar0) return;
+    const [bas, bit] = ar0;
     toast('Rapor hazırlanıyor…');
+    const tz = (q, k) => { if (bas) q = q.gte(k, bas.iso); if (bit) q = q.lt(k, bit.iso); return q; };
+    const tg = (q, k) => { if (bas) q = q.gte(k, bas.gun); if (bit) q = q.lt(k, bit.gun); return q; };
     const [g, ar, bk, dv, cz] = await Promise.all([
-      sb.from('sahip_giderleri').select('*').eq('arac_id', A).order('tarih'),
-      sb.from('arizalar').select('*').eq('arac_id', A).order('zaman'),
+      tg(sb.from('sahip_giderleri').select('*').eq('arac_id', A), 'tarih').order('tarih'),
+      tz(sb.from('arizalar').select('*').eq('arac_id', A), 'zaman').order('zaman'),
       sb.from('bakim_kalemleri').select('*').eq('arac_id', A).order('ad'),
-      sb.from('vardiyalar').select('baslangic, bitis, bas_km, bit_km').eq('arac_id', A).order('baslangic'),
-      sb.from('cezalar').select('zaman, tur, tutar, durum').eq('arac_id', A).order('zaman'),
+      tz(sb.from('vardiyalar').select('baslangic, bitis, bas_km, bit_km').eq('arac_id', A), 'baslangic').order('baslangic'),
+      tz(sb.from('cezalar').select('zaman, tur, tutar, durum').eq('arac_id', A), 'zaman').order('zaman'),
     ]);
+    const donemYazi = aralikYazi(v, bas, bit);
     const hataVar = [g, ar, bk, dv, cz].find(r => r.error); if (hataVar) return hata(hataVar.error);
     const bakimTur = ['Bakım', 'Lastik', 'Yedek parça', 'Kaza / onarım', 'Muayene'];
     const bakimlar = g.data.filter(x => bakimTur.includes(x.tur));
@@ -527,13 +625,13 @@ window.Sahip = (() => {
     const aylikKm = {};
     for (const d of dv.data) if (d.bas_km && d.bit_km && d.bit_km > d.bas_km) { const ay = new Date(d.baslangic).toLocaleDateString('sv-SE').slice(0, 7); aylikKm[ay] = (aylikKm[ay] || 0) + (d.bit_km - d.bas_km); }
     const kmL = Object.entries(aylikKm).sort().slice(-12);
-    const dosyaAdi = `arac-gecmis-raporu-${a.plaka.replace(/\s+/g, '')}-${T.bugunStr()}`;
-    const bilgi = [['Plaka', a.plaka], ['Araç', aracAd || '—'], ['Güncel km', (a.km_son || 0).toLocaleString('tr-TR')],
+    const dosyaAdi = `arac-gecmis-raporu-${a.plaka.replace(/\s+/g, '')}-${v.aralik === 'hepsi' ? 'tum-kayitlar' : (bas ? bas.gun : 'baslangic') + '_' + (bit ? new Date(Date.parse(bit.gun + 'T12:00') - 864e5).toLocaleDateString('sv-SE') : T.bugunStr())}`;
+    const bilgi = [['Rapor dönemi', donemYazi], ['Plaka', a.plaka], ['Araç', aracAd || '—'], ['Güncel km', (a.km_son || 0).toLocaleString('tr-TR')],
       ['Takip başlangıcı', ilk ? `${ilk.bas_km.toLocaleString('tr-TR')} km · ${T.tarih(ilk.baslangic)}` : '—'],
       ['Muayene', tarihDurum(a.muayene_tarihi)], ['Trafik sigortası', tarihDurum(a.sigorta_tarihi)], ['Kasko', tarihDurum(a.kasko_tarihi)]];
     if (ne.pdf || ne.jpeg) {
       const tuval = await Rapor.gorsel(dosyaAdi, {
-        ust: 'Taksi Rehberi · Araç geçmiş raporu', baslik: a.plaka, alt: `${aracAd ? aracAd + ' · ' : ''}${(a.km_son || 0).toLocaleString('tr-TR')} km · ${T.tarih(new Date())}`,
+        ust: 'Taksi Rehberi · Araç geçmiş raporu', baslik: a.plaka, alt: `${aracAd ? aracAd + ' · ' : ''}${(a.km_son || 0).toLocaleString('tr-TR')} km · Dönem: ${donemYazi}`,
         kutular: [{ etiket: 'Güncel km', deger: (a.km_son || 0).toLocaleString('tr-TR') }, { etiket: 'Bakım / onarım', deger: tl(bakimTop), alt: bakimlar.length + ' kayıt' }, { etiket: 'Arıza kaydı', deger: String(ar.data.length), alt: ar.data.filter(x => x.durum === 'acik').length + ' açık', ton: 'vurgu' }],
         bolumler: [
           { baslik: 'Araç bilgileri', kolonlar: [{ baslik: 'Kalem', oran: 1.3 }, { baslik: 'Bilgi', oran: 2.7 }], satirlar: bilgi.map(([k, d]) => [k, { yazi: d, renk: /geçti/.test(d) ? '#c62828' : null }]) },
@@ -546,13 +644,13 @@ window.Sahip = (() => {
             satirlar: ar.data.map(x => [T.tarih(x.zaman), x.aciklama + (x.cozum_notu ? ' → ' + x.cozum_notu : ''), { yazi: x.durum === 'acik' ? 'Açık' : 'Çözüldü', renk: x.durum === 'acik' ? '#c62828' : '#1b7f3b' }]) },
           ...(kmL.length ? [{ baslik: 'Aylık kullanım (km)', cubuk: 1, kolonlar: [{ baslik: 'Ay', oran: 2 }, { baslik: 'Km', hiza: 'sag', oran: 1.5 }], satirlar: kmL.map(([m, k]) => [Rapor.ayAdi(m), { yazi: k.toLocaleString('tr-TR') + ' km', sayi: k }]) }] : []),
         ],
-        dipnot: `Ceza kayıtları: ${cz.data.length} adet, toplam ${tl(cz.data.reduce((t, x) => t + +x.tutar, 0))}. Bu rapor Taksi Rehberi kayıtlarından hazırlanmıştır.`,
+        dipnot: `Dönem: ${donemYazi}. Ceza kayıtları: ${cz.data.length} adet, toplam ${tl(cz.data.reduce((t, x) => t + +x.tutar, 0))}. Bu rapor Taksi Rehberi kayıtlarından hazırlanmıştır.`,
       }, { tuval: true });
       if (ne.jpeg) { const blob = await new Promise(ok => tuval.toBlob(ok, 'image/jpeg', 0.92)); T.indir(dosyaAdi + '.jpg', blob); }
       if (ne.pdf) await Rapor.pdf(dosyaAdi, tuval);
     }
     if (ne.excel) {
-      const alt = `${aracAd ? aracAd + ' · ' : ''}Rapor tarihi ${T.tarih(new Date())}`;
+      const alt = `${aracAd ? aracAd + ' · ' : ''}Dönem: ${donemYazi} · Rapor tarihi ${T.tarih(new Date())}`;
       await Rapor.excel(dosyaAdi, [
         { ad: 'Araç bilgileri', baslik: `Araç geçmiş raporu — ${a.plaka}`, alt, kolonlar: [{ baslik: 'Kalem', genislik: 22 }, { baslik: 'Bilgi', genislik: 40 }], satirlar: bilgi },
         { ad: 'Bakım ve onarım', baslik: 'Bakım ve onarım geçmişi', alt, toplam: true,
