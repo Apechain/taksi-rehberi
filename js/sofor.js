@@ -158,6 +158,7 @@ window.Sofor = (() => {
         q('devir', () => sb.from('vardiyalar').select('*').eq('arac_id', a).order('baslangic', { ascending: false }).limit(6)),
       ]);
       v = { arac, ekip, acik, kiralar, odemeler, arizalar, bakim, cezalar, kayip, izinler, devirler };
+      try { const r = await sb.rpc('arac_abonelik_durumu', { p_arac: a }); v.abone = r.data; } catch (e) {}
     } catch (e) { kok.innerHTML = '<p class="ipucu">Veriler alınamadı. İnternet bağlantını kontrol et.</p>'; return; }
     const ad = id => (v.ekip.find(x => x.kisi_id === id) || {}).ad || '—';
     const kiraTop = v.kiralar.reduce((t, x) => t + +x.tutar, 0);
@@ -168,6 +169,7 @@ window.Sofor = (() => {
     kok.innerHTML = `
       ${baglar.length > 1 ? `<select id="sAracSec" class="tamSec">${baglar.map(b => `<option value="${b.arac_id}"${b === bag ? ' selected' : ''}>${esc(b.arac.plaka)}</option>`).join('')}</select>` : ''}
       <div class="plakaKart"><span class="plaka">${esc(v.arac.plaka)}</span><span>${esc([v.arac.marka, v.arac.model].filter(Boolean).join(' '))}</span></div>
+      ${v.abone === 'bitti' ? '<div class="abonelikBant bitti"><b>Bu aracın aboneliği sona erdi.</b> Kayıtları görebilirsin ama yeni devir, kira ya da arıza kaydı girilemiyor. Araç sahibine haber ver.</div>' : v.abone === 'ek_sure' ? '<div class="abonelikBant ekSure"><b>Aracın aboneliği bitti, ek süredesin.</b> Birkaç gün içinde yenilenmezse yeni kayıt girilemeyecek. Araç sahibine haber ver.</div>' : ''}
       <div class="kart">
         <div class="satir"><span>Şu an</span><strong>${simdi ? esc(ad(simdi.sofor_id)) + ' · ' + T.tarihSaat(simdi.baslangic) + "'den beri" : 'Kimsede değil'}</strong></div>
         <div class="satir"><span>Vardiyam</span><strong>${esc(T.vardiyaYazi(bag.vardiya_bas, bag.vardiya_bit) || '—')}</strong></div>

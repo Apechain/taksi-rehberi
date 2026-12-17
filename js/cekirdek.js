@@ -24,7 +24,8 @@ window.T = (() => {
       }
     } catch (e) {}
   }
-  function hata(e) { const m = (e && (e.message || e.error_description)) || String(e); toast('Hata: ' + m); console.error(e); }
+  const hataMetni = e => { const m = (e && (e.message || e.error_description)) || String(e); return /ABONELIK_/.test(m) ? m.replace(/^.*?ABONELIK_[A-Z]+:\s*/, '') : m; };
+  function hata(e) { const m = hataMetni(e); toast(/ABONELIK|abonelik/.test(m) ? m : 'Hata: ' + m); console.error(e); }
 
   // ---------- Oturum ----------
   const durum = { kullanici: null, profil: null };
@@ -130,7 +131,7 @@ window.T = (() => {
         else if (is.tur === 'delete') { q = q.delete(); for (const [k, v] of Object.entries(is.esit)) q = q.eq(k, v); r = await q; }
         if (r.error) {
           // Ağ hatası değilse (yetki, doğrulama) kaydı atla ki kuyruk tıkanmasın
-          if (r.error.code || r.status >= 400 && r.status < 500) { console.warn('Kuyruk kaydı reddedildi', is, r.error); toast('Bir kayıt sunucuya kaydedilemedi: ' + r.error.message); }
+          if (r.error.code || r.status >= 400 && r.status < 500) { console.warn('Kuyruk kaydı reddedildi', is, r.error); toast(/ABONELIK_/.test(r.error.message) ? hataMetni(r.error) : 'Bir kayıt sunucuya kaydedilemedi: ' + r.error.message); }
           else throw r.error;
         }
         await idbSil('kuyruk', is.id);
@@ -237,7 +238,7 @@ window.T = (() => {
   const vardiyaTipi = bas => { const d = dakika(bas); return d >= 300 && d < 1020 ? 'gunduz' : 'gece'; };
   const vardiyaYazi = (bas, bit) => bas ? `${vardiyaTipi(bas) === 'gece' ? '☾' : '☀'} ${saatKisa(bas)}–${saatKisa(bit)}` : '';
 
-  return { saatKisa, vardiyaSure, vardiyaTipi, vardiyaYazi, sb, $, esc, tl, uuid, tarih, tarihSaat, bugunStr, gunKaldi, toast, bildirim, hata, durum,
+  return { hataMetni, saatKisa, vardiyaSure, vardiyaTipi, vardiyaYazi, sb, $, esc, tl, uuid, tarih, tarihSaat, bugunStr, gunKaldi, toast, bildirim, hata, durum,
     fotoHazirla, fotoUrl, fotoBlob, fotolariYukle, fotoHtml, kuyrugaEkle, kuyrukSayisi, kuyrukDinleyici, isle, oku,
     form, onayla, indir, csv, sayiTr, muhasebePaketi };
 })();

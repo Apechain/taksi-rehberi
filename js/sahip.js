@@ -3,7 +3,7 @@
 window.Sahip = (() => {
   const { sb, $, esc, tl, toast, hata, durum } = T;
   const uid = () => durum.kullanici.id;
-  let araclar = [], secili = null, sekme = 'ozet';
+  let araclar = [], secili = null, sekme = 'ozet', abone = null;
   const kok = () => $('#sahipIcerik');
   const arac = () => araclar.find(a => a.id === secili) || null;
   const ids = () => secili === 'hepsi' ? araclar.map(a => a.id) : [secili];
@@ -17,7 +17,33 @@ window.Sahip = (() => {
     const k = localStorage.getItem('sahipArac');
     secili = (k === 'hepsi' && araclar.length > 1) ? 'hepsi' : (araclar.find(a => a.id === k) || araclar[0] || {}).id || null;
     if (!secili) { kok().innerHTML = '<div class="bosDurum"><p>Henüz aracın yok.</p><button class="orta sari" data-is="aracEkle">+ ARAÇ EKLE</button></div>'; return; }
-    basCiz(); ciz(); canli(); hatirlatmaKontrol();
+    basCiz(); ciz(); canli(); hatirlatmaKontrol(); aboneYukle();
+  }
+  async function aboneYukle() {
+    try { const { data } = await sb.rpc('abonelik_durumum'); abone = (data && data[0]) || null; } catch (e) { abone = null; }
+    aboneBant();
+    if (!abone || abone.durum === 'yonetici') return;
+    const k = abone.kalan_gun, an = 'aboneHatirlatma' + T.bugunStr();
+    if (!localStorage.getItem(an) && (k === 15 || k === 3 || (k <= 3 && k >= 0) || abone.durum === 'ek_sure')) {
+      localStorage.setItem(an, '1');
+      T.bildirim(abone.durum === 'ek_sure' ? 'Aboneliğin sona erdi' : 'Aboneliğin bitiyor', abone.durum === 'ek_sure' ? `Ek süre bitince yeni kayıt girilemeyecek. ${abone.odeme_bilgisi || ''}` : `${k} gün kaldı. ${abone.odeme_bilgisi || ''}`);
+    }
+  }
+  function aboneYazi() {
+    if (!abone) return '';
+    const k = abone.kalan_gun;
+    if (abone.durum === 'yonetici') return '';
+    if (abone.durum === 'bitti') return { sinif: 'bitti', m: 'Aboneliğin sona erdi. Kayıtları görebilirsin ama yeni kayıt girilemiyor.' };
+    if (abone.durum === 'ek_sure') return { sinif: 'ekSure', m: `Aboneliğin ${-k} gün önce bitti. ${7 + k} gün ek süren var, sonra yeni kayıt girilemeyecek.` };
+    if (k <= 15) return { sinif: 'yakin', m: `${abone.deneme ? 'Deneme süren' : 'Aboneliğin'} ${k === 0 ? 'bugün' : k + ' gün sonra'} bitiyor.` };
+    return '';
+  }
+  function aboneBant() {
+    let b = document.getElementById('aboneBant');
+    const y = aboneYazi();
+    if (!y) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('button'); b.id = 'aboneBant'; b.onclick = () => { sekme = 'hesap'; sekmeIsaretle(); ciz(); }; $('#sahipApp').insertBefore(b, $('#sahipIcerik')); }
+    b.className = 'abonelikBant ' + y.sinif; b.textContent = y.m + ' Ayrıntı için dokun.';
   }
   async function aracYenile() {
     const { data } = await sb.from('araclar').select('*').eq('sahip_id', uid()).order('olusturma');
@@ -65,6 +91,7 @@ window.Sahip = (() => {
       else if (sekme === 'gider') await gider();
       else if (sekme === 'arac') secili === 'hepsi' ? aracSecUyari() : await aracSayfa();
       else if (sekme === 'hesap') hesap();
+      else if (sekme === 'yonetim') await yonetim();
       T.fotolariYukle(k);
     } catch (e) { k.innerHTML = `<p class="ipucu">Veriler alınamadı (${esc(e.message || e)}). İnternet bağlantını kontrol et.</p>`; }
     k.scrollTop = 0;
@@ -365,7 +392,13 @@ window.Sahip = (() => {
     } catch (x) { hata(x); }
   });
   $('#plakaMenu').addEventListener('click', async e => { if (e.target.closest('[data-is="aracEkle"]')) { $('#plakaMenu').hidden = true; await aracEkle(); } });
-  async function aracEkle() { const a = await Ana.aracEkleForm(); if (a) { await aracYenile(); sec(a.id); } return false; }
+  async function aracEkle() {
+    if (abone && abone.durum !== 'yonetici') {
+      const engel = abone.durum === 'bitti' || abone.durum === 'ek_sure' ? 'Aboneliğin süresi dolmuş. Yeni araç eklemek için aboneliğini yenile.' : abone.arac_sayisi >= abone.arac_limiti ? `Paketin ${abone.arac_limiti} araçla sınırlı. Daha fazla araç eklemek için paketini yükselt.` : null;
+      if (engel) { await T.form({ baslik: 'Araç eklenemiyor', aciklama: engel, ust: abone.odeme_bilgisi ? `<div class="bilgiKutu odemeBilgi">${esc(abone.odeme_bilgisi)}</div>` : '', alanlar: [], kaydet: 'TAMAM' }); return false; }
+    }
+    const a = await Ana.aracEkleForm(); if (a) { await aracYenile(); await aboneYukle(); sec(a.id); } return false;
+  }
 
   const guncelle = (tablo, id, veri, anahtar = 'id') => T.kuyrugaEkle({ tablo, tur: 'update', esit: { [anahtar]: id }, veri });
   async function eylem(is, id, b) {
@@ -487,6 +520,34 @@ window.Sahip = (() => {
         if (!v) return false; return guncelle('kayip_esyalar', id, { durum: 'teslim_edildi', teslim_notu: v.not });
       }
       case 'rapor': await rapor(); return false;
+      case 'yonetimAc': sekme = 'yonetim'; await ciz(); return false;
+      case 'yonetimGeri': sekme = 'hesap'; sekmeIsaretle(); await ciz(); return false;
+      case 'odemeBilgiDuzenle': {
+        const v = await T.form({ baslik: 'Ödeme bilgisi', aciklama: 'Sahiplerin abonelik ekranında ve süre bitince gördüğü yazı. IBAN, telefon, WhatsApp gibi.', alanlar: [{ ad: 'd', etiket: 'Metin', tur: 'yazi', zorunlu: true, deger: abone && abone.odeme_bilgisi }] });
+        if (!v) return false;
+        const { error } = await sb.rpc('yonetici_ayar', { p_anahtar: 'odeme_bilgisi', p_deger: v.d }); if (error) throw error;
+        abone.odeme_bilgisi = v.d; await ciz(); return false;
+      }
+      case 'aboneUzat': case 'aboneDuzenle': {
+        const x = yonetimListe.find(r => r.sahip_id === id); if (!x) return false;
+        let yeni = { bitis: x.bitis, limit: x.arac_limiti, deneme: x.deneme, notlar: x.notlar || '' };
+        if (is === 'aboneUzat') {
+          const t = new Date(Math.max(Date.parse(x.bitis + 'T12:00'), Date.now())); t.setFullYear(t.getFullYear() + 1);
+          if (!(await T.onayla(`${x.ad || x.eposta} için abonelik 1 yıl uzatılsın mı? Yeni bitiş: ${T.tarih(t)}`, '1 YIL UZAT'))) return false;
+          yeni.bitis = t.toLocaleDateString('sv-SE'); yeni.deneme = false;
+          yeni.notlar = (yeni.notlar ? yeni.notlar + '\n' : '') + `${T.tarih(new Date())}: 1 yıl uzatıldı`;
+        } else {
+          const v = await T.form({ baslik: x.ad || x.eposta, aciklama: x.eposta, alanlar: [
+            { ad: 'bitis', etiket: 'Abonelik bitiş tarihi', tur: 'tarih', zorunlu: true, deger: x.bitis },
+            { ad: 'limit', etiket: 'Araç sınırı', tur: 'sayi', adim: 1, zorunlu: true, deger: x.arac_limiti },
+            { ad: 'deneme', etiket: 'Hâlâ deneme sürümünde', tur: 'onay', deger: x.deneme },
+            { ad: 'notlar', etiket: 'Notlar (ödeme, telefon…)', tur: 'yazi', deger: x.notlar }] });
+          if (!v) return false;
+          yeni = { bitis: v.bitis, limit: Math.max(0, Math.round(v.limit || 0)), deneme: v.deneme, notlar: v.notlar };
+        }
+        const { error } = await sb.rpc('yonetici_abonelik', { p_sahip: id, p_bitis: yeni.bitis, p_limit: yeni.limit, p_deneme: yeni.deneme, p_notlar: yeni.notlar || null });
+        if (error) throw error; toast('Abonelik güncellendi'); await ciz(); return false;
+      }
       case 'gecmisGoster':
         gecmisSecim = { aralik: $('#gecmisAralik').value, bas: $('#gecmisBas').value, bit: $('#gecmisBit').value };
         await gecmisGoster(); return false;
@@ -516,12 +577,52 @@ window.Sahip = (() => {
     return false;
   }
 
+  // ---------- Yönetici paneli ----------
+  let yonetimListe = [];
+  async function yonetim() {
+    const { data, error } = await sb.rpc('yonetici_liste');
+    if (error) throw error;
+    yonetimListe = data || [];
+    const bugun = T.bugunStr();
+    const durumu = x => x.bitis < bugun ? (T.gunKaldi(x.bitis) >= -7 ? ['ekSure', 'ek sürede'] : ['bitti', 'bitti']) : x.deneme ? ['deneme', 'deneme'] : ['aktif', 'aktif'];
+    const say = { aktif: 0, deneme: 0, ekSure: 0, bitti: 0 }; let arac = 0;
+    for (const x of yonetimListe) { say[durumu(x)[0]]++; arac += x.arac_sayisi; }
+    kok().innerHTML = `
+      <button class="kucukBtn" data-is="yonetimGeri">‹ Hesaba dön</button>
+      <h2 class="yonetimBaslik">Yönetici paneli</h2>
+      <div class="ozetIzgara">
+        <div><b>${yonetimListe.length}</b><span>sahip</span></div><div><b>${arac}</b><span>araç</span></div>
+        <div><b>${say.aktif}</b><span>ücretli</span></div><div><b>${say.deneme}</b><span>denemede</span></div>
+        <div class="${say.ekSure ? 'uyariYazi' : ''}"><b>${say.ekSure}</b><span>ek sürede</span></div><div class="${say.bitti ? 'negatif' : ''}"><b>${say.bitti}</b><span>bitti</span></div>
+      </div>
+      <div class="kart"><div class="satir"><strong>Ödeme bilgisi</strong><button class="kucukBtn" data-is="odemeBilgiDuzenle">Düzenle</button></div><div class="bilgiKutu odemeBilgi">${esc(abone && abone.odeme_bilgisi || '')}</div><p class="ipucu">Sahipler bu yazıyı abonelik ekranında ve süre bitince görür.</p></div>
+      <h3>Sahipler</h3>
+      ${yonetimListe.map(x => { const [d, dy] = durumu(x); const k = T.gunKaldi(x.bitis); return `<div class="kart aboneKart ${d}">
+        <div class="satir"><strong>${esc(x.ad || 'İsimsiz')}</strong><span class="rozet ${d === 'aktif' ? 'cozuldu' : d === 'deneme' ? 'bekliyor' : 'acik'}">${dy}</span></div>
+        <div class="kucuk">${esc(x.eposta || '')}${x.plakalar ? ' · ' + esc(x.plakalar) : ''}</div>
+        <div class="satir kucuk"><span>Araç ${x.arac_sayisi} / ${x.arac_limiti}</span><span>Bitiş ${T.tarih(x.bitis)} (${k < 0 ? -k + ' gün geçti' : k + ' gün kaldı'})</span></div>
+        <div class="satir kucuk"><span>Kayıt ${T.tarih(x.kayit)}</span><span>Son giriş ${x.son_giris ? T.tarihSaat(x.son_giris) : '—'}</span></div>
+        ${x.notlar ? `<div class="kucuk notlar">${esc(x.notlar)}</div>` : ''}
+        <div class="ikili"><button class="orta sari" data-is="aboneUzat" data-id="${x.sahip_id}">+1 YIL</button><button class="orta cizgili" data-is="aboneDuzenle" data-id="${x.sahip_id}">DÜZENLE</button></div>
+      </div>`; }).join('') || '<p class="ipucu">Henüz senden başka araç sahibi yok.</p>'}`;
+  }
+
   // ---------- HESAP ----------
   function hesap() {
     const r = Ana.roller();
     kok().innerHTML = `
       <div class="kart"><div class="satir"><strong>${esc(durum.profil.ad || 'İsimsiz')}</strong><span class="kucuk">${esc(durum.kullanici.email || '')}</span></div>
         <button class="orta cizgili" data-is="adDegistir">ADIMI DEĞİŞTİR</button></div>
+      ${abone && abone.durum !== 'yonetici' ? `<h3>Aboneliğim</h3>
+      <div class="kart">
+        <div class="satir"><span>Paket</span><strong>${abone.deneme ? 'Ücretsiz deneme' : 'Yıllık abonelik'}</strong></div>
+        <div class="satir"><span>Araç</span><strong>${abone.arac_sayisi} / ${abone.arac_limiti}</strong></div>
+        <div class="satir"><span>Bitiş</span><strong class="${abone.kalan_gun < 0 ? 'negatif' : abone.kalan_gun <= 15 ? 'uyariYazi' : ''}">${T.tarih(abone.bitis)} · ${abone.kalan_gun < 0 ? -abone.kalan_gun + ' gün geçti' : abone.kalan_gun + ' gün kaldı'}</strong></div>
+        ${abone.durum === 'ek_sure' ? '<p class="uyariYazi">Ek süredesin. Süre bitince kayıtlar sadece görüntülenebilir.</p>' : abone.durum === 'bitti' ? '<p class="negatif">Abonelik bitti. Kayıtlar sadece görüntülenebilir.</p>' : ''}
+        <p class="ipucu">Yenilemek ya da araç sınırını artırmak için:</p>
+        <div class="bilgiKutu odemeBilgi">${esc(abone.odeme_bilgisi || '')}</div>
+      </div>` : ''}
+      ${abone && abone.yonetici ? '<button class="orta sari" data-is="yonetimAc">YÖNETİCİ PANELİ</button>' : ''}
       <h3>Araçlarım</h3>
       <div class="aracKartlar">${araclar.map(a => `<button class="aracKart" data-sec="${a.id}"><span class="plaka">${esc(a.plaka)}</span><span>${esc([a.marka, a.model].filter(Boolean).join(' '))}</span></button>`).join('')}</div>
       <button class="orta sari" data-is="aracEkle">+ ARAÇ EKLE</button>

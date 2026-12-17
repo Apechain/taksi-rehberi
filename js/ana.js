@@ -113,7 +113,7 @@ async function aracEkleForm() {
   const veri = { sahip_id: durum.kullanici.id, plaka: v.plaka.toLocaleUpperCase('tr-TR').replace(/\s+/g, ' '), marka: v.marka || null, model: v.model || null, yil: v.yil || null, km_son: v.km_son || 0,
     muayene_tarihi: v.muayene_tarihi || null, sigorta_tarihi: v.sigorta_tarihi || null, kasko_tarihi: v.kasko_tarihi || null };
   const { data, error } = await sb.from('araclar').insert(veri).select().single();
-  if (error) { hata(error); return null; }
+  if (error) { await T.form({ baslik: 'Araç eklenemedi', aciklama: T.hataMetni(error), alanlar: [], kaydet: 'TAMAM' }); return null; }
   toast('Araç eklendi: ' + data.plaka);
   return data;
 }

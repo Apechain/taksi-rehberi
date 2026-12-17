@@ -150,3 +150,19 @@ html[data-tema=koyu] .yesilBtn{color:#111}
 .soforListe .dugmeler{justify-content:flex-start}
 .soforListe .dugmeler .kucukBtn{flex:1}
 .rozet{white-space:nowrap}
+
+/* Abonelik */
+.abonelikBant{display:block;width:100%;text-align:start;border:0;padding:12px 14px;font-weight:700;font-size:15px;line-height:1.35;border-radius:0}
+#sahipIcerik .abonelikBant,#sAracIcerik .abonelikBant{border-radius:12px;margin:0 0 12px;font-weight:500}
+.abonelikBant.yakin{background:#fff3c4;color:#5c4300}
+.abonelikBant.ekSure{background:var(--sari);color:#111}
+.abonelikBant.bitti{background:var(--kirmizi);color:#fff}
+.odemeBilgi{white-space:pre-wrap;font-weight:600;color:var(--ink)}
+.yonetimBaslik{margin:12px 0 8px;font-size:28px}
+.ozetIzgara{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.ozetIzgara div{background:var(--yuzey);border-radius:12px;padding:10px;display:flex;flex-direction:column}
+.ozetIzgara b{font-size:26px;line-height:1.1}
+.ozetIzgara span{font-size:13px;color:var(--soluk)}
+.aboneKart{border-left:6px solid var(--cizgi)}
+.aboneKart.aktif{border-left-color:var(--yesil)}.aboneKart.deneme{border-left-color:var(--sari)}.aboneKart.ekSure{border-left-color:var(--sari2)}.aboneKart.bitti{border-left-color:var(--kirmizi)}
+.aboneKart .notlar{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:6px 8px;margin:6px 0}
