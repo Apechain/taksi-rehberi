@@ -195,6 +195,7 @@ window.T = (() => {
       case 'yazi': return `<label>${et}<textarea name="${a.ad}" rows="3"${z}>${esc(dg)}</textarea></label>`;
       case 'sayi': return `<label>${et}<input name="${a.ad}" type="number" inputmode="decimal" step="${a.adim || 'any'}" value="${esc(dg)}"${z}></label>`;
       case 'tarih': return `<label>${et}<input name="${a.ad}" type="date" value="${esc(dg)}"${z}></label>`;
+      case 'saat': return `<label>${et}<input name="${a.ad}" type="time" value="${esc(dg)}"${z}></label>`;
       case 'zaman': return `<label>${et}<input name="${a.ad}" type="datetime-local" value="${esc(dg)}"${z}></label>`;
       case 'onay': return `<label class="tik"><input name="${a.ad}" type="checkbox"${dg ? ' checked' : ''}> ${esc(a.etiket)}</label>`;
       case 'cokluonay': return `<fieldset class="kontrol"><legend>${esc(a.etiket)}</legend>${a.secenekler.map(([d, y]) => `<label class="tik"><input type="checkbox" data-grup="${a.ad}" value="${esc(d)}"${a.deger && a.deger[d] ? ' checked' : ''}> ${esc(y)}</label>`).join('')}<input type="hidden" name="${a.ad}"></fieldset>`;
@@ -229,7 +230,14 @@ window.T = (() => {
     indir(ad + '.zip', await zip.generateAsync({ type: 'blob' }));
   }
 
-  return { sb, $, esc, tl, uuid, tarih, tarihSaat, bugunStr, gunKaldi, toast, bildirim, hata, durum,
+  // Vardiya saatleri: 'HH:MM' ya da 'HH:MM:SS'
+  const saatKisa = s => s ? String(s).slice(0, 5) : '';
+  const dakika = s => { const [h, m] = saatKisa(s).split(':').map(Number); return h * 60 + (m || 0); };
+  const vardiyaSure = (bas, bit) => { let f = dakika(bit) - dakika(bas); if (f <= 0) f += 1440; return Math.round(f / 6) / 10; };
+  const vardiyaTipi = bas => { const d = dakika(bas); return d >= 300 && d < 1020 ? 'gunduz' : 'gece'; };
+  const vardiyaYazi = (bas, bit) => bas ? `${vardiyaTipi(bas) === 'gece' ? '☾' : '☀'} ${saatKisa(bas)}–${saatKisa(bit)}` : '';
+
+  return { saatKisa, vardiyaSure, vardiyaTipi, vardiyaYazi, sb, $, esc, tl, uuid, tarih, tarihSaat, bugunStr, gunKaldi, toast, bildirim, hata, durum,
     fotoHazirla, fotoUrl, fotoBlob, fotolariYukle, fotoHtml, kuyrugaEkle, kuyrukSayisi, kuyrukDinleyici, isle, oku,
     form, onayla, indir, csv, sayiTr, muhasebePaketi };
 })();

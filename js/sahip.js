@@ -71,7 +71,7 @@ window.Sahip = (() => {
   }
   const oku = (ad, f) => T.oku(`h:${secili}:${ad}`, f);
 
-  const vardiyaRozet = t => t === 'gece' ? '<span class="rozet vGece">☾ Gece</span>' : t === 'gunduz' ? '<span class="rozet vGunduz">☀ Gündüz</span>' : '';
+  const vardiyaRozet = b => b && b.vardiya_bas ? `<span class="rozet ${T.vardiyaTipi(b.vardiya_bas) === 'gece' ? 'vGece' : 'vGunduz'}">${esc(T.vardiyaYazi(b.vardiya_bas, b.vardiya_bit))}</span>` : '';
   // ---------- Ortak veri ----------
   async function ekipHaritasi(aracIdler) {
     const l = await Promise.all(aracIdler.map(a => oku('ekip' + a, () => sb.rpc('arac_ekibi', { p_arac: a }))));
@@ -168,7 +168,7 @@ window.Sahip = (() => {
       <h3>Şoför başına</h3>
       <p class="ipucu">Şoför ödemeyi uygulamadan bildirirse yukarıda "Onay bekleyen" olarak çıkar, sadece Onayla'ya basarsın. <b>Elden ödeme gir</b> sadece şoför bildirmediyse kullanılır.</p>
       ${Object.values(ozet).map(o => `<div class="kart">
-        <div class="satir"><strong>${esc(ad(o.b.sofor_id))} ${vardiyaRozet(o.b.vardiya_tipi)}${o.b.aktif ? '' : ' <span class="rozet">ayrıldı</span>'}${o.b.gecici ? ' <span class="rozet bekliyor">yedek</span>' : ''}</strong><strong class="${o.kira - o.odenen > 0 ? 'negatif' : ''}">${tl(o.kira - o.odenen)}</strong></div>
+        <div class="satir"><strong>${esc(ad(o.b.sofor_id))} ${vardiyaRozet(o.b)}${o.b.aktif ? '' : ' <span class="rozet">ayrıldı</span>'}${o.b.gecici ? ' <span class="rozet bekliyor">yedek</span>' : ''}</strong><strong class="${o.kira - o.odenen > 0 ? 'negatif' : ''}">${tl(o.kira - o.odenen)}</strong></div>
         <div class="satir kucuk"><span>${secili === 'hepsi' ? esc(plakasi(o.b.arac_id)) + ' · ' : ''}Vardiya başı ${tl(o.b.kira_tutari)}</span><span>${o.vardiya} vardiya · ${tl(o.kira)}</span></div>
         <div class="satir kucuk"><span>Onaylı ödeme ${tl(o.odenen)}</span><span>${o.bekleyen ? 'bekleyen ' + tl(o.bekleyen) : ''}</span></div>
         <div class="ikili"><button class="orta cizgili" data-is="odemeAl" data-arac="${o.b.arac_id}" data-sofor="${o.b.sofor_id}">ELDEN ÖDEME GİR</button><button class="orta cizgili" data-is="kiraTutar" data-id="${o.b.id}" data-tutar="${o.b.kira_tutari}">KİRAYI DEĞİŞTİR</button></div>
@@ -313,8 +313,8 @@ window.Sahip = (() => {
         <button class="orta cizgili" data-is="aracDuzenle">BİLGİLERİ / TARİHLERİ DÜZENLE</button></div>
 
       ${bolum('sofor', 'Şoförler', '', `
-        <ul class="liste">${baglar.map(b => `<li><div><strong>${esc(ad(b.sofor_id))}</strong> ${vardiyaRozet(b.vardiya_tipi)}${b.aktif ? '' : ' <span class="rozet">ayrıldı</span>'}${b.gecici ? ` <span class="rozet bekliyor">yedek${b.gecici_bitis ? ' · ' + T.tarih(b.gecici_bitis) + "'e kadar" : ''}</span>` : ''}<small>Vardiya başı ${tl(b.kira_tutari)} · ${T.tarih(b.baslangic)}'den beri</small></div>
-          <div class="dugmeler">${b.aktif ? `<button class="kucukBtn" data-is="vardiyaTipi" data-id="${b.id}" data-tip="${b.vardiya_tipi}">Vardiya</button><button class="kucukBtn" data-is="kiraTutar" data-id="${b.id}" data-tutar="${b.kira_tutari}">Kira</button><button class="kucukBtn" data-is="soforCikar" data-id="${b.id}">Çıkar</button>` : `<button class="kucukBtn" data-is="soforGeri" data-id="${b.id}">Geri al</button>`}</div></li>`).join('') || '<li class="ipucu">Henüz şoför yok.</li>'}</ul>
+        <ul class="liste soforListe">${baglar.map(b => `<li><div><strong>${esc(ad(b.sofor_id))}</strong> ${vardiyaRozet(b)}${b.aktif ? '' : ' <span class="rozet">ayrıldı</span>'}${b.gecici ? ` <span class="rozet bekliyor">yedek${b.gecici_bitis ? ' · ' + T.tarih(b.gecici_bitis) + "'e kadar" : ''}</span>` : ''}<small>Vardiya başı ${tl(b.kira_tutari)} · ${T.tarih(b.baslangic)}'den beri</small></div>
+          <div class="dugmeler">${b.aktif ? `<button class="kucukBtn" data-is="vardiyaTipi" data-id="${b.id}" data-bas="${T.saatKisa(b.vardiya_bas)}" data-bit="${T.saatKisa(b.vardiya_bit)}">Vardiya</button><button class="kucukBtn" data-is="kiraTutar" data-id="${b.id}" data-tutar="${b.kira_tutari}">Kira</button><button class="kucukBtn" data-is="soforCikar" data-id="${b.id}">Çıkar</button>` : `<button class="kucukBtn" data-is="soforGeri" data-id="${b.id}">Geri al</button>`}</div></li>`).join('') || '<li class="ipucu">Henüz şoför yok.</li>'}</ul>
         ${davetler.map(d => `<div class="davetKutu"><span>Bekleyen davet${d.gecici ? ' (yedek)' : ''}:</span><strong class="kod">${esc(d.kod)}</strong><small>${tl(d.kira_tutari)} · ${T.tarih(d.son_kullanma)}'e kadar geçerli</small><button class="kucukBtn" data-is="davetSil" data-id="${esc(d.kod)}">İptal</button></div>`).join('')}
         <div class="ikili"><button class="orta sari" data-is="davet">+ ŞOFÖR DAVET ET</button><button class="orta cizgili" data-is="davetYedek">+ YEDEK ŞOFÖR</button></div>`, !baglar.length)}
 
@@ -428,8 +428,9 @@ window.Sahip = (() => {
       case 'soforCikar': if (!(await T.onayla('Şoför bu araçtan çıkarılsın mı? Geçmiş kayıtları silinmez.', 'ÇIKAR'))) return false; return guncelle('arac_soforleri', id, { aktif: false, bitis: new Date().toISOString() });
       case 'soforGeri': return guncelle('arac_soforleri', id, { aktif: true, bitis: null });
       case 'vardiyaTipi': {
-        const v = await T.form({ baslik: 'Şoförün vardiyası', alanlar: [{ ad: 't', etiket: 'Vardiya', tur: 'secim', deger: b.dataset.tip, secenekler: [['gunduz', '☀ Gündüz (08:00 – 20:00)'], ['gece', '☾ Gece (20:00 – 08:00)']] }] });
-        if (!v) return false; return guncelle('arac_soforleri', id, { vardiya_tipi: v.t });
+        const v = await T.form({ baslik: 'Şoförün vardiya saatleri', alanlar: [{ ad: 'bas', etiket: 'Başlangıç', tur: 'saat', zorunlu: true, deger: b.dataset.bas }, { ad: 'bit', etiket: 'Bitiş', tur: 'saat', zorunlu: true, deger: b.dataset.bit }] });
+        if (!v || !v.bas || !v.bit || v.bas === v.bit) return false;
+        return guncelle('arac_soforleri', id, { vardiya_bas: v.bas, vardiya_bit: v.bit });
       }
       case 'izinOnay': {
         const v = await T.form({ baslik: 'İzni onayla', alanlar: [{ ad: 'yedek', etiket: 'Yedek şoför / not (isteğe bağlı)' }], kaydet: 'ONAYLA' });

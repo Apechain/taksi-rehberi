@@ -145,3 +145,8 @@ html[data-tema=koyu] .yesilBtn{color:#111}
 .rozet.vGunduz{background:#ffe9a8;color:#5c4300}
 
 [hidden]{display:none!important}
+
+.soforListe li{flex-direction:column;align-items:stretch;gap:8px}
+.soforListe .dugmeler{justify-content:flex-start}
+.soforListe .dugmeler .kucukBtn{flex:1}
+.rozet{white-space:nowrap}

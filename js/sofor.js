@@ -18,7 +18,7 @@ window.Sofor = (() => {
     if (bag) {
       const S = R.durum();
       S.ayar.kiraTip = 'gunluk'; S.ayar.kiraTutar = +bag.kira_tutari || 0;
-      if (bag.vardiya_tipi) S.ayar.vardiyaTip = bag.vardiya_tipi;
+      if (bag.vardiya_bas) Object.assign(S.ayar, { vardiyaBas: T.saatKisa(bag.vardiya_bas), vardiyaBit: T.saatKisa(bag.vardiya_bit), vardiyaSaat: T.vardiyaSure(bag.vardiya_bas, bag.vardiya_bit), vardiyaTip: T.vardiyaTipi(bag.vardiya_bas) });
       R.kaydet(true);
     }
     R.baslat(); R.ciz();
@@ -65,9 +65,9 @@ window.Sofor = (() => {
   R.kancalar.giderSil = id => { if (durum.kullanici && uuidMu(id)) T.kuyrugaEkle({ tablo: 'sofor_giderleri', tur: 'delete', esit: { id } }); };
   R.kancalar.devir = tur => devir(tur);
   R.kancalar.ayar = async ayar => {
-    if (!bag || !durum.kullanici || ayar.vardiyaTip === bag.vardiya_tipi) return;
-    const { error } = await sb.rpc('vardiya_tipim', { p_arac: bag.arac_id, p_tip: ayar.vardiyaTip });
-    if (error) toast('Vardiya tipi sunucuya kaydedilemedi'); else { bag.vardiya_tipi = ayar.vardiyaTip; toast('Vardiyan ' + (ayar.vardiyaTip === 'gece' ? 'gece' : 'gündüz') + ' olarak güncellendi'); }
+    if (!bag || !durum.kullanici || (ayar.vardiyaBas === T.saatKisa(bag.vardiya_bas) && ayar.vardiyaBit === T.saatKisa(bag.vardiya_bit))) return;
+    const { error } = await sb.rpc('vardiya_saatim', { p_arac: bag.arac_id, p_bas: ayar.vardiyaBas, p_bit: ayar.vardiyaBit });
+    if (error) toast('Vardiya saatlerin sunucuya kaydedilemedi'); else { bag.vardiya_bas = ayar.vardiyaBas; bag.vardiya_bit = ayar.vardiyaBit; toast('Vardiyan güncellendi: ' + T.vardiyaYazi(ayar.vardiyaBas, ayar.vardiyaBit)); }
   };
   $('#giderFis').addEventListener('change', e => {
     const on = $('#giderFisOn'); on.innerHTML = '';
@@ -170,7 +170,7 @@ window.Sofor = (() => {
       <div class="plakaKart"><span class="plaka">${esc(v.arac.plaka)}</span><span>${esc([v.arac.marka, v.arac.model].filter(Boolean).join(' '))}</span></div>
       <div class="kart">
         <div class="satir"><span>Şu an</span><strong>${simdi ? esc(ad(simdi.sofor_id)) + ' · ' + T.tarihSaat(simdi.baslangic) + "'den beri" : 'Kimsede değil'}</strong></div>
-        <div class="satir"><span>Vardiyam</span><strong>${bag.vardiya_tipi === 'gece' ? '☾ Gece (20–08)' : '☀ Gündüz (08–20)'}</strong></div>
+        <div class="satir"><span>Vardiyam</span><strong>${esc(T.vardiyaYazi(bag.vardiya_bas, bag.vardiya_bit) || '—')}</strong></div>
         <div class="satir"><span>Kilometre</span><strong>${(v.arac.km_son || 0).toLocaleString('tr-TR')}</strong></div>
         ${tarihSatir('Muayene', v.arac.muayene_tarihi)}${tarihSatir('Trafik sigortası', v.arac.sigorta_tarihi)}${tarihSatir('Kasko', v.arac.kasko_tarihi)}
       </div>

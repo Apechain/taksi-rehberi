@@ -4,10 +4,12 @@ window.Rehber = { kancalar: {}, devirModu: false };
 const R = window.Rehber;
 // ---------- Depolama ----------
 const ANAHTAR = 'taksiRehberi.v1';
-const VARSAYILAN_AYAR = { vardiyaTip: 'gunduz', vardiyaSaat: 12, hedef: 3000, molaAralik: 2, molaSure: 20, kiraTip: 'yok', kiraTutar: 0, nav: 'google', tema: 'oto', sesli: true, ekranAcik: true };
+const VARSAYILAN_AYAR = { vardiyaBas: '08:00', vardiyaBit: '20:00', vardiyaTip: 'gunduz', vardiyaSaat: 12, hedef: 3000, molaAralik: 2, molaSure: 20, kiraTip: 'yok', kiraTutar: 0, nav: 'google', tema: 'oto', sesli: true, ekranAcik: true };
 let S;
 try { S = JSON.parse(localStorage.getItem(ANAHTAR)) || {}; } catch (e) { S = {}; }
+const eskiGece = S.ayar && !S.ayar.vardiyaBas && S.ayar.vardiyaTip === 'gece';
 S.ayar = Object.assign({}, VARSAYILAN_AYAR, S.ayar || {});
+if (eskiGece) { S.ayar.vardiyaBas = '20:00'; S.ayar.vardiyaBit = '08:00'; }
 for (const k of ['vardiyalar', 'seferler', 'giderler', 'etkinlikler', 'ozel']) S[k] = S[k] || [];
 S.bildirildi = S.bildirildi || {};
 S.aktifVardiya = S.aktifVardiya || null; // id
@@ -578,7 +580,6 @@ function ayarDoldur() {
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
   }
 }
-af.elements.vardiyaTip.onchange = () => { af.elements.vardiyaSaat.value = 12; };
 af.addEventListener('submit', e => {
   e.preventDefault();
   for (const k of Object.keys(VARSAYILAN_AYAR)) {
@@ -586,7 +587,8 @@ af.addEventListener('submit', e => {
     S.ayar[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (parseFloat(el.value) || 0) : el.value;
   }
   if (S.ayar.molaAralik <= 0) S.ayar.molaAralik = 2;
-  if (S.ayar.vardiyaSaat <= 0) S.ayar.vardiyaSaat = 12;
+  if (S.ayar.vardiyaBas && S.ayar.vardiyaBit && S.ayar.vardiyaBas !== S.ayar.vardiyaBit) { S.ayar.vardiyaSaat = T.vardiyaSure(S.ayar.vardiyaBas, S.ayar.vardiyaBit); S.ayar.vardiyaTip = T.vardiyaTipi(S.ayar.vardiyaBas); }
+  if (!(S.ayar.vardiyaSaat > 0)) S.ayar.vardiyaSaat = 12;
   kaydet(true); temaUygula(); ekranKilidi(); toast('Ayarlar kaydedildi'); ciz();
   kanca('ayar', S.ayar);
 });

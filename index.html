@@ -10,9 +10,9 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="lib/leaflet.css?v=2026.12.18-3">
-<link rel="stylesheet" href="app.css?v=2026.12.18-3">
-<link rel="stylesheet" href="yonetim.css?v=2026.12.18-3">
+<link rel="stylesheet" href="lib/leaflet.css?v=2026.12.18-4">
+<link rel="stylesheet" href="app.css?v=2026.12.18-4">
+<link rel="stylesheet" href="yonetim.css?v=2026.12.18-4">
 </head>
 <body data-ekran="yukleniyor">
 
@@ -157,9 +157,10 @@
     <ul id="etkinlikListe" class="liste"></ul>
     <h3>Ayarlar</h3>
     <form id="ayarForm" class="kart form">
-      <label>Vardiya tipi
-        <select name="vardiyaTip"><option value="gunduz">Gündüz (08-20)</option><option value="gece">Gece (20-08)</option></select></label>
-      <label>Vardiya süresi (saat) <input name="vardiyaSaat" type="number" min="1" max="16"></label>
+      <div class="ikili">
+        <label>Vardiya başlangıcı <input name="vardiyaBas" type="time" required></label>
+        <label>Vardiya bitişi <input name="vardiyaBit" type="time" required></label>
+      </div>
       <label>Günlük hedef (₺) <input name="hedef" type="number" inputmode="numeric"></label>
       <label>Kaç saatte bir mola? <input name="molaAralik" type="number" step="0.5" min="0.5"></label>
       <label>Mola süresi (dakika) <input name="molaSure" type="number" min="5"></label>
@@ -238,17 +239,17 @@
 <div id="rapor"></div>
 <div id="toast" role="status"></div>
 
-<script src="lib/supabase.js?v=2026.12.18-3"></script>
-<script src="lib/jszip.min.js?v=2026.12.18-3"></script>
-<script src="lib/leaflet.js?v=2026.12.18-3"></script>
-<script src="lib/leaflet-heat.js?v=2026.12.18-3"></script>
-<script src="data.js?v=2026.12.18-3"></script>
-<script src="js/ayar.js?v=2026.12.18-3"></script>
-<script src="js/cekirdek.js?v=2026.12.18-3"></script>
-<script src="js/rapor.js?v=2026.12.18-3"></script>
-<script src="app.js?v=2026.12.18-3"></script>
-<script src="js/sofor.js?v=2026.12.18-3"></script>
-<script src="js/sahip.js?v=2026.12.18-3"></script>
-<script src="js/ana.js?v=2026.12.18-3"></script>
+<script src="lib/supabase.js?v=2026.12.18-4"></script>
+<script src="lib/jszip.min.js?v=2026.12.18-4"></script>
+<script src="lib/leaflet.js?v=2026.12.18-4"></script>
+<script src="lib/leaflet-heat.js?v=2026.12.18-4"></script>
+<script src="data.js?v=2026.12.18-4"></script>
+<script src="js/ayar.js?v=2026.12.18-4"></script>
+<script src="js/cekirdek.js?v=2026.12.18-4"></script>
+<script src="js/rapor.js?v=2026.12.18-4"></script>
+<script src="app.js?v=2026.12.18-4"></script>
+<script src="js/sofor.js?v=2026.12.18-4"></script>
+<script src="js/sahip.js?v=2026.12.18-4"></script>
+<script src="js/ana.js?v=2026.12.18-4"></script>
 </body>
 </html>
