@@ -203,8 +203,10 @@ function oneriler() {
     const km = konum ? mesafe(konum.lat, konum.lng, n.lat, n.lng) / 1000 : null;
     const nYaka = n.y === 'A' || n.y === 'N' ? n.y : yakaBul(n.lat, n.lng);
     const kopru = benimYaka && nYaka !== benimYaka;
-    const yolKm = km == null ? 0 : km <= 5 ? km / 20 * 60 * 1.3 : 5 / 20 * 60 * 1.3 + (km - 5) / 38 * 60 * 1.25;
-    const yol = km == null ? 0 : yolKm + (kopru ? (yogun ? 35 : 20) : 0);
+    // Kuş uçuşu → tahmini yol mesafesi (İstanbul'da ortalama 1,35 kat); ilk 6 km şehir içi ~20 km/sa, sonrası ~38 km/sa
+    const yolMesafe = km == null ? null : km * 1.35;
+    const yolDk = km == null ? 0 : yolMesafe <= 6 ? yolMesafe / 20 * 60 : 6 / 20 * 60 + (yolMesafe - 6) / 38 * 60;
+    const yol = km == null ? 0 : yolDk + (kopru ? (yogun ? 35 : 20) : 0);
     const gecis = kopru ? (+S.ayar.gecisUcreti || 0) : 0;
     let saatlik = Math.max(0, ucret - gecis) / ((yol + bekleme + surus) / 60);
     let yon = null;
@@ -214,7 +216,7 @@ function oneriler() {
     }
     if (ek.neden) neden.unshift(...ek.neden);
     if (veri.ucret.length) neden.push(`senin ${veri.ucret.length} seferin, ort. ${tl(ortalama(once.ucret, veri.ucret, 0.0001))}`);
-    liste.push({ n, w, w2, km, yol, kopru, gecis, bekleme, ucret, saatlik, neden, yon, ...ek });
+    liste.push({ n, w, w2, km, yolMesafe, yol, kopru, gecis, bekleme, ucret, saatlik, neden, yon, ...ek });
   };
   for (const n of [...NOKTALAR, ...S.ozel]) {
     if (yaka !== 'hepsi' && n.y !== yaka && n.y !== 'X' && yakaBul(n.lat, n.lng) !== yaka) continue;
@@ -242,7 +244,7 @@ function oneriCiz() {
     const p = PROFIL[o.n.k];
     const trend = o.kalan != null || o.neden.length ? '' : o.w2 > o.w ? '↑ yükseliyor' : o.w2 < o.w ? '↓ düşüyor' : '';
     const bars = [1, 2, 3].map(j => `<i class="${o.w >= j - 0.2 ? 'd' : ''}"></i>`).join('');
-    const yolYazi = o.km != null ? `${o.km.toFixed(1)} km · ${Math.round(o.yol)} dk yol${o.kopru ? ` (köprü${o.gecis ? ', ' + tl(o.gecis) : ''})` : ''}` : (p ? p.ad : 'Etkinlik');
+    const yolYazi = o.km != null ? `≈ ${o.yolMesafe.toFixed(1)} km · ${Math.round(o.yol)} dk yol${o.kopru ? ` (köprü${o.gecis ? ', ' + tl(o.gecis) : ''})` : ''}` : (p ? p.ad : 'Etkinlik');
     const neden = [...o.neden, o.yon, trend].filter(Boolean);
     return `<li><div class="ad"><span class="puan">${bars}</span>${esc(o.n.ad)}${o.kalan != null ? '<span class="etiket">Etkinlik</span>' : ''}</div>
       <button class="git" data-git="${i}">Git</button>
@@ -411,7 +413,7 @@ function kontrol() {
       const bosBas = bostaBaslangic(v), bosDk = (+S.ayar.bosDk || 20) * DK;
       if (t - bosBas >= bosDk) {
         const o = oneriler()[0];
-        if (o) bildir(`${Math.round((t - bosBas) / DK)} dakikadır boştasın`, `En iyi seçenek: ${o.n.ad}${o.km != null ? ', ' + o.km.toFixed(1) + ' km' : ''}, saatte yaklaşık ${tl(o.saatlik)}.`, 'bos' + bosBas + '-' + Math.floor((t - bosBas - bosDk) / (30 * DK)));
+        if (o) bildir(`${Math.round((t - bosBas) / DK)} dakikadır boştasın`, `En iyi seçenek: ${o.n.ad}${o.km != null ? ', yaklaşık ' + o.yolMesafe.toFixed(1) + ' km' : ''}, saatte yaklaşık ${tl(o.saatlik)}.`, 'bos' + bosBas + '-' + Math.floor((t - bosBas - bosDk) / (30 * DK)));
       }
     }
     const calisilan = t - v.bas, top = S.ayar.vardiyaSaat * SAAT;
