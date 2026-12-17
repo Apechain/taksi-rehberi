@@ -197,7 +197,7 @@ window.T = (() => {
       case 'tarih': return `<label>${et}<input name="${a.ad}" type="date" value="${esc(dg)}"${z}></label>`;
       case 'zaman': return `<label>${et}<input name="${a.ad}" type="datetime-local" value="${esc(dg)}"${z}></label>`;
       case 'onay': return `<label class="tik"><input name="${a.ad}" type="checkbox"${dg ? ' checked' : ''}> ${esc(a.etiket)}</label>`;
-      case 'cokluonay': return `<fieldset class="kontrol"><legend>${esc(a.etiket)}</legend>${a.secenekler.map(([d, y]) => `<label class="tik"><input type="checkbox" data-grup="${a.ad}" value="${esc(d)}"> ${esc(y)}</label>`).join('')}<input type="hidden" name="${a.ad}"></fieldset>`;
+      case 'cokluonay': return `<fieldset class="kontrol"><legend>${esc(a.etiket)}</legend>${a.secenekler.map(([d, y]) => `<label class="tik"><input type="checkbox" data-grup="${a.ad}" value="${esc(d)}"${a.deger && a.deger[d] ? ' checked' : ''}> ${esc(y)}</label>`).join('')}<input type="hidden" name="${a.ad}"></fieldset>`;
       case 'yakit': return `<label>${et}<select name="${a.ad}"${z}>${[[0, 'Boş'], [25, '¼'], [50, '½'], [75, '¾'], [100, 'Dolu']].map(([d, y]) => `<option value="${d}"${String(d) === String(dg) ? ' selected' : ''}>${y}</option>`).join('')}</select></label>`;
       case 'foto': case 'fotolar': return `<div class="fotoAlan"><label>${et}<span class="fotoBtn">📷 FOTOĞRAF ${a.tur === 'fotolar' ? 'EKLE' : 'ÇEK'}</span><input name="${a.ad}" type="file" accept="image/*" capture="environment"${a.tur === 'fotolar' ? ' multiple' : ''}${z} hidden></label><div class="onizleme"></div>${a.ipucu ? `<p class="ipucu">${esc(a.ipucu)}</p>` : ''}</div>`;
       case 'bilgi': return `<div class="bilgiKutu">${a.html}</div>`;

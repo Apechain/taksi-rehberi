@@ -269,25 +269,70 @@ window.Sofor = (() => {
     } catch (x) { hata(x); }
   });
 
-  // ---------- Muhasebe paketi (şoför) ----------
+  // ---------- Muhasebe ve rapor (şoför) ----------
   $('#btnSoforMuhasebe').onclick = async () => {
-    const v = await T.form({ baslik: 'Muhasebe paketi', aciklama: 'Seçtiğin ayın gelir ve giderleri Excel dosyasına, fiş fotoğrafları da yanına konur.', alanlar: [{ ad: 'ay', etiket: 'Ay', tur: 'secim', secenekler: aySecenekleri() }], kaydet: 'İNDİR' });
+    const v = await Rapor.secimFormu('Muhasebe ve rapor', 'Seçtiğin ayın gelir ve giderleri.', aySecenekleri());
     if (!v) return;
+    const ne = v.ne; if (!ne.excel && !ne.gorsel && !ne.fis) { toast('Bir şey seçmedin'); return; }
     const [y, m] = v.ay.split('-').map(Number);
     const a = new Date(y, m - 1, 1).getTime(), z = new Date(y, m, 1).getTime();
     const S = R.durum();
-    const satirlar = [['Tarih', 'Tür', 'Kalem', 'Tutar (₺)', 'Ödeme', 'Açıklama', 'Fiş dosyası']];
-    const fisler = [];
+    const seferler = S.seferler.filter(s => s.s && s.ucret && s.s >= a && s.s < z);
+    const giderler = S.giderler.filter(g => g.t >= a && g.t < z).sort((p, q) => p.t - q.t);
+    // Kira (araca bağlıysa sunucudan)
+    let kiralar = [];
+    if (bag && navigator.onLine) {
+      const r = await sb.from('vardiya_kiralari').select('tutar, tarih, arac_id').eq('sofor_id', uid()).gte('tarih', new Date(a).toISOString()).lt('tarih', new Date(z).toISOString()).order('tarih');
+      kiralar = r.data || [];
+    }
+    const gunStr = t => new Date(t).toLocaleDateString('sv-SE');
     const gunluk = {};
-    for (const s of S.seferler) if (s.s && s.s >= a && s.s < z) { const g = new Date(s.s).toLocaleDateString('sv-SE'); gunluk[g] = gunluk[g] || { t: 0, n: 0 }; gunluk[g].t += s.ucret || 0; gunluk[g].n++; }
-    for (const [g, x] of Object.entries(gunluk).sort()) satirlar.push([g, 'Gelir', `Taksi gelirleri (${x.n} sefer)`, T.sayiTr(x.t), '', '', '']);
-    for (const g of S.giderler.filter(g => g.t >= a && g.t < z).sort((p, q) => p.t - q.t)) {
-      const tarih = new Date(g.t).toLocaleDateString('sv-SE');
+    for (const s of seferler) { const g = gunStr(s.s); const o = gunluk[g] = gunluk[g] || { n: 0, Nakit: 0, Kart: 0, Uygulama: 0, t: 0, km: 0 }; o.n++; o[s.odeme in o ? s.odeme : 'Nakit'] += s.ucret; o.t += s.ucret; o.km += (s.km || 0) / 1000; }
+    const gunL = Object.entries(gunluk).sort();
+    const brut = seferler.reduce((t, s) => t + s.ucret, 0);
+    const kira = kiralar.reduce((t, x) => t + +x.tutar, 0);
+    const gid = giderler.filter(g => g.tur !== 'Kira').reduce((t, g) => t + g.tutar, 0) + (kiralar.length ? 0 : giderler.filter(g => g.tur === 'Kira').reduce((t, g) => t + g.tutar, 0));
+    const toplamGider = gid + kira, net = brut - toplamGider;
+    const tur = {}; if (kira) tur['Araç kirası'] = { n: kiralar.length, t: kira };
+    for (const g of giderler) { if (kiralar.length && g.tur === 'Kira') continue; tur[g.tur] = tur[g.tur] || { n: 0, t: 0 }; tur[g.tur].n++; tur[g.tur].t += g.tutar; }
+    const turL = Object.entries(tur).sort((p, q) => q[1].t - p[1].t);
+    const fisler = [];
+    const giderSat = giderler.map(g => {
+      const tarih = gunStr(g.t);
       const dosya = g.fis ? `${tarih}_${g.tur.replace(/[^\wçğıöşüÇĞİÖŞÜ]+/g, '-')}_${g.id.slice(0, 6)}.jpg` : '';
       if (g.fis) fisler.push({ yol: g.fis, ad: dosya });
-      satirlar.push([tarih, 'Gider', g.tur, T.sayiTr(g.tutar), '', g.not || '', dosya]);
-    }
-    await T.muhasebePaketi(`muhasebe-${v.ay}`, satirlar, fisler);
+      return [tarih, g.tur, g.not || '', g.tutar, dosya];
+    });
+    const kim = durum.profil && durum.profil.ad || 'Şoför';
+    const dosyaAdi = `kazanc-ozeti-${v.ay}`;
+    const altYazi = `${Rapor.ayAdi(v.ay)} · ${kim}${bag ? ' · ' + bag.arac.plaka : ''} · ${seferler.length} sefer, ${gunL.length} gün · hazırlanma ${T.tarih(new Date())}`;
+    if (ne.excel) await Rapor.excel(dosyaAdi, [
+      { ad: 'Özet', baslik: `Aylık kazanç özeti — ${kim}`, alt: altYazi,
+        kolonlar: [{ baslik: 'Kalem', genislik: 30 }, { baslik: 'Tutar', tur: 'para', genislik: 18 }],
+        satirlar: [['Brüt gelir', brut], ['Toplam gider (kira dahil)', toplamGider], ['Net kazanç', net]],
+        ekTablolar: [{ baslik: 'Gider dağılımı', toplam: true, kolonlar: [{ baslik: 'Tür' }, { baslik: 'Kayıt', tur: 'sayi', topla: true }, { baslik: 'Tutar', tur: 'para' }], satirlar: turL.map(([t, x]) => [t, x.n, x.t]) }] },
+      { ad: 'Günlük gelir', baslik: 'Günlük gelir', alt: altYazi, toplam: true,
+        kolonlar: [{ baslik: 'Tarih', tur: 'tarih' }, { baslik: 'Sefer', tur: 'sayi', topla: true, genislik: 9 }, { baslik: 'Km', tur: 'sayi', topla: true, genislik: 9 }, { baslik: 'Nakit', tur: 'para' }, { baslik: 'Kart', tur: 'para' }, { baslik: 'Uygulama', tur: 'para' }, { baslik: 'Toplam', tur: 'para' }],
+        satirlar: gunL.map(([g, o]) => [g, o.n, Math.round(o.km), o.Nakit, o.Kart, o.Uygulama, o.t]) },
+      { ad: 'Giderler', baslik: 'Giderler', alt: altYazi, toplam: true,
+        kolonlar: [{ baslik: 'Tarih', tur: 'tarih' }, { baslik: 'Tür', genislik: 16 }, { baslik: 'Açıklama', genislik: 30 }, { baslik: 'Tutar', tur: 'para' }, { baslik: 'Fiş dosyası', genislik: 36 }],
+        satirlar: giderSat },
+      ...(kiralar.length ? [{ ad: 'Araç kirası', baslik: 'Vardiya kiraları', alt: altYazi, toplam: true,
+        kolonlar: [{ baslik: 'Tarih', tur: 'tarih' }, { baslik: 'Saat', genislik: 9 }, { baslik: 'Tutar', tur: 'para' }],
+        satirlar: kiralar.map(x => [gunStr(x.tarih), new Date(x.tarih).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), +x.tutar]) }] : []),
+    ]);
+    if (ne.gorsel) await Rapor.gorsel(dosyaAdi, {
+      ust: 'Taksi Rehberi · Aylık kazanç özeti', baslik: kim, alt: `${Rapor.ayAdi(v.ay)}${bag ? ' · ' + bag.arac.plaka : ''} · ${seferler.length} sefer · ${gunL.length} gün`,
+      kutular: [{ etiket: 'Brüt gelir', deger: T.tl(brut) }, { etiket: 'Gider', deger: T.tl(toplamGider), alt: kira ? 'kira dahil' : '' }, { etiket: 'Net kazanç', deger: T.tl(net), ton: 'vurgu' }],
+      bolumler: [
+        { baslik: 'Gider dağılımı', cubuk: 2, kolonlar: [{ baslik: 'Tür', oran: 2.4 }, { baslik: 'Kayıt', hiza: 'sag', oran: 1 }, { baslik: 'Tutar', hiza: 'sag', oran: 1.6 }, { baslik: 'Pay', hiza: 'sag', oran: 1 }],
+          satirlar: turL.map(([t, x]) => [t, x.n, { yazi: T.tl(x.t), sayi: x.t }, '%' + Math.round(x.t / (toplamGider || 1) * 100)]),
+          toplam: turL.length ? ['Toplam', turL.reduce((t, [, x]) => t + x.n, 0), T.tl(toplamGider), '%100'] : null },
+        { baslik: 'Ödeme şekline göre gelir', cubuk: 1, kolonlar: [{ baslik: 'Ödeme', oran: 2 }, { baslik: 'Tutar', hiza: 'sag', oran: 1.6 }, { baslik: 'Pay', hiza: 'sag', oran: 1 }],
+          satirlar: ['Nakit', 'Kart', 'Uygulama'].map(o => { const t = gunL.reduce((s, [, x]) => s + x[o], 0); return [o, { yazi: T.tl(t), sayi: t }, '%' + Math.round(t / (brut || 1) * 100)]; }).filter(r => r[1].sayi > 0) },
+      ],
+    });
+    if (ne.fis) await Rapor.fisZip(`fisler-${v.ay}`, fisler);
   };
   function aySecenekleri() {
     const l = [], d = new Date();
