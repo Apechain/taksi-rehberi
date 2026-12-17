@@ -140,3 +140,8 @@ html[data-tema=koyu] .yesilBtn{color:#111}
 .imza{margin:18px 0 4px;text-align:center;font-size:13px;letter-spacing:.3px;color:var(--soluk)}
 .tamEkran .imza{color:#8a8a8a}
 .imza b{color:#f57c00;font-weight:800;letter-spacing:1px}
+
+.rozet.vGece{background:#2b2f5c;color:#fff}
+.rozet.vGunduz{background:#ffe9a8;color:#5c4300}
+
+[hidden]{display:none!important}

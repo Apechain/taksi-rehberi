@@ -588,6 +588,7 @@ af.addEventListener('submit', e => {
   if (S.ayar.molaAralik <= 0) S.ayar.molaAralik = 2;
   if (S.ayar.vardiyaSaat <= 0) S.ayar.vardiyaSaat = 12;
   kaydet(true); temaUygula(); ekranKilidi(); toast('Ayarlar kaydedildi'); ciz();
+  kanca('ayar', S.ayar);
 });
 $('#btnBildirim').onclick = async () => {
   if (!('Notification' in window)) { toast('Bu tarayıcı bildirim desteklemiyor'); return; }

@@ -118,10 +118,15 @@ async function aracEkleForm() {
   return data;
 }
 async function daveteKatilForm() {
-  const v = await T.form({ baslik: 'Davet kodu', aciklama: 'Araç sahibinin sana verdiği 6 haneli kodu yaz.', alanlar: [{ ad: 'kod', etiket: 'Kod', zorunlu: true }], kaydet: 'KATIL' });
+  const v = await T.form({ baslik: 'Davet kodu', aciklama: 'Araç sahibinin sana verdiği 6 haneli kodu yaz ve vardiyanı seç.', alanlar: [
+    { ad: 'kod', etiket: 'Kod', zorunlu: true },
+    { ad: 'vardiya', etiket: 'Vardiyan', tur: 'secim', zorunlu: true, deger: '', secenekler: [['', 'Seç…'], ['gunduz', '☀ Gündüz vardiyası (08:00 – 20:00)'], ['gece', '☾ Gece vardiyası (20:00 – 08:00)']] },
+  ], kaydet: 'KATIL' });
   if (!v) return false;
-  const { error } = await sb.rpc('davete_katil', { p_kod: v.kod });
+  if (!v.vardiya) { toast('Gündüz ya da gece vardiyasını seçmelisin'); return daveteKatilForm(); }
+  const { error } = await sb.rpc('davete_katil', { p_kod: v.kod, p_vardiya: v.vardiya });
   if (error) { toast(error.message); return false; }
+  try { const S = Rehber.durum(); S.ayar.vardiyaTip = v.vardiya; S.ayar.vardiyaSaat = 12; Rehber.kaydet(true); } catch (e) {}
   toast('Araca katıldın'); return true;
 }
 window.Ana.aracEkleForm = aracEkleForm;
