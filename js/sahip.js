@@ -525,6 +525,7 @@ window.Sahip = (() => {
       <button class="orta cizgili cikisBtn">ÇIKIŞ YAP</button>
       <button class="orta cizgili guncelBtn">GÜNCELLEMEYİ KONTROL ET</button>
       <p class="ipucu">Sürüm ${esc(window.SURUM || '')}</p>
+      <p class="imza">Powered by <b>PORTAKAL</b></p>
       <p class="ipucu">Bildirimler uygulama açıkken ya da arka planda yakın zamanda açıkken gelir. Telefon uzun süre kilitliyse uygulamayı açınca "Dikkat edilecekler" listesinde görürsün.</p>`;
   }
 

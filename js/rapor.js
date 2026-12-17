@@ -19,7 +19,7 @@ window.Rapor = (() => {
     toast('Excel hazırlanıyor…');
     await excelYukle();
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'Taksi Rehberi'; wb.created = new Date();
+    wb.creator = 'Taksi Rehberi · Powered by PORTAKAL'; wb.company = 'PORTAKAL'; wb.created = new Date();
     for (const s of sayfalar) {
       const ws = wb.addWorksheet(s.ad.slice(0, 31), { views: [{ state: 'frozen', ySplit: 4, showGridLines: false }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
       const n = s.kolonlar.length;
@@ -32,6 +32,8 @@ window.Rapor = (() => {
       ws.mergeCells(2, 1, 2, Math.max(n, 2));
       ws.getCell(2, 1).value = s.alt || '';
       ws.getCell(2, 1).font = { size: 10, color: { argb: 'FF555555' } };
+      ws.getCell(3, 1).value = { richText: [{ text: 'Powered by ', font: { size: 9, color: { argb: 'FF888888' } } }, { text: 'PORTAKAL', font: { size: 9, bold: true, color: { argb: 'FFF57C00' } } }] };
+      ws.headerFooter.oddFooter = '&L&8Taksi Rehberi&R&8Powered by PORTAKAL';
       let r = tablo(ws, 4, s.kolonlar, s.satirlar, s.toplam, true);
       for (const e of s.ekTablolar || []) {
         r += 2;
@@ -163,6 +165,11 @@ window.Rapor = (() => {
     x.fillStyle = '#777777'; x.font = `500 21px ${F}`;
     x.fillText(kisalt(x, spec.dipnot || 'Bu özet Taksi Rehberi uygulamasındaki kayıtlardan hazırlanmıştır.', W - 2 * P), P, y + 44);
     x.fillText('Oluşturma: ' + new Date().toLocaleString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }), P, y + 78);
+    x.textAlign = 'right'; x.font = `500 21px ${F}`; x.fillStyle = '#777777';
+    const pw = 'PORTAKAL'; x.font = `800 22px ${F}`; const pg = x.measureText(pw).width;
+    x.fillStyle = '#f57c00'; x.fillText(pw, W - P, y + 78);
+    x.font = `500 21px ${F}`; x.fillStyle = '#777777'; x.fillText('Powered by ', W - P - pg, y + 78);
+    x.textAlign = 'left';
     const son = document.createElement('canvas'); son.width = W; son.height = Math.min(H, y + 120);
     son.getContext('2d').drawImage(c, 0, 0);
     if (secenek.tuval) return son;
