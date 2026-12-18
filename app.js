@@ -4,7 +4,7 @@ window.Rehber = { kancalar: {}, devirModu: false };
 const R = window.Rehber;
 // ---------- Depolama ----------
 const ANAHTAR = 'taksiRehberi.v1';
-const VARSAYILAN_AYAR = { vardiyaBas: '08:00', vardiyaBit: '20:00', vardiyaTip: 'gunduz', vardiyaSaat: 12, gecisUcreti: 59, bosUyari: true, bosDk: 20, hedef: 3000, molaAralik: 2, molaSure: 20, kiraTip: 'yok', kiraTutar: 0, nav: 'google', tema: 'oto', sesli: true, ekranAcik: true };
+const VARSAYILAN_AYAR = { vardiyaBas: '08:00', vardiyaBit: '20:00', vardiyaTip: 'gunduz', vardiyaSaat: 12, gecisUcreti: 59, bosKmMaliyet: 3, bosUyari: true, bosDk: 20, hedef: 3000, molaAralik: 2, molaSure: 20, kiraTip: 'yok', kiraTutar: 0, nav: 'google', tema: 'oto', sesli: true, ekranAcik: true };
 let S;
 try { S = JSON.parse(localStorage.getItem(ANAHTAR)) || {}; } catch (e) { S = {}; }
 const eskiGece = S.ayar && !S.ayar.vardiyaBas && S.ayar.vardiyaTip === 'gece';
@@ -208,7 +208,9 @@ function oneriler() {
     const yolDk = km == null ? 0 : yolMesafe <= 6 ? yolMesafe / 20 * 60 : 6 / 20 * 60 + (yolMesafe - 6) / 38 * 60;
     const yol = km == null ? 0 : yolDk + (kopru ? (yogun ? 35 : 20) : 0);
     const gecis = kopru ? (+S.ayar.gecisUcreti || 0) : 0;
-    let saatlik = Math.max(0, ucret - gecis) / ((yol + bekleme + surus) / 60);
+    // Boş gidişin yakıtı ve belirsizliği: uzak nokta, oraya varana kadar başka taksi kapabilir
+    const yakit = yolMesafe == null ? 0 : yolMesafe * (+S.ayar.bosKmMaliyet || 0);
+    let saatlik = Math.max(0, ucret - gecis - yakit) / ((yol * 1.3 + bekleme + surus) / 60);
     let yon = null;
     if (sonSaat && km != null) {
       const ev = mesafe(S.ayar.teslimLat, S.ayar.teslimLng, n.lat, n.lng), benEv = mesafe(S.ayar.teslimLat, S.ayar.teslimLng, konum.lat, konum.lng);
@@ -216,7 +218,7 @@ function oneriler() {
     }
     if (ek.neden) neden.unshift(...ek.neden);
     if (veri.ucret.length) neden.push(`senin ${veri.ucret.length} seferin, ort. ${tl(ortalama(once.ucret, veri.ucret, 0.0001))}`);
-    liste.push({ n, w, w2, km, yolMesafe, yol, kopru, gecis, bekleme, ucret, saatlik, neden, yon, ...ek });
+    liste.push({ n, w, w2, km, yolMesafe, yol, kopru, gecis, yakit, bekleme, ucret, saatlik, neden, yon, ...ek });
   };
   for (const n of [...NOKTALAR, ...S.ozel]) {
     if (yaka !== 'hepsi' && n.y !== yaka && n.y !== 'X' && yakaBul(n.lat, n.lng) !== yaka) continue;
