@@ -1,5 +1,5 @@
 /* ================= Premium tema ================= */
-:root{--sari:#ffc300;--sari2:#f0a500;--bg:#f5f5f2;--yuzey:#ffffff;--yuzey2:#f0f0ec;--ink:#121212;--soluk:#6b6b6b;--cizgi:#e6e6e1;--kirmizi:#e5484d;--yesil:#1f9d55;--golge:0 1px 2px #0000000d,0 8px 24px #0000000f;--r:20px}
+:root{--sari:#ffc300;--sari2:#d99400;--bg:#ebeae5;--yuzey:#ffffff;--yuzey2:#f1f0eb;--ink:#121212;--soluk:#55554f;--cizgi:#d6d5ce;--kirmizi:#e5484d;--yesil:#1f9d55;--golge:0 1px 2px #00000014,0 6px 18px #0000001a;--r:20px}
 html[data-tema=koyu]{--bg:#0a0a0b;--yuzey:#151517;--yuzey2:#1e1e21;--ink:#f4f4f2;--soluk:#9b9ba1;--cizgi:#26262a;--kirmizi:#ff6369;--yesil:#3dd68c;--golge:0 1px 0 #ffffff08 inset,0 10px 30px #00000059}
 body{font-feature-settings:"tnum" 1;letter-spacing:-.005em}
 .ik{width:22px;height:22px;flex:none;display:inline-block;vertical-align:middle}
@@ -187,3 +187,21 @@ html[data-tema=koyu] .sekmeler button.secili{background:var(--ink);color:var(--b
 
 #oneriListe .bilgi{line-height:1.45}
 #oneriListe .saatlik{color:var(--ink);font-weight:800}
+
+/* Özet: araç kartları (tüm araçlar görünümü) */
+.heroRakam.ikiRakam{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+.heroRakam.ikiRakam b{font-size:26px}
+.ozetArac{gap:12px;padding:16px;border:1px solid var(--cizgi);border-radius:22px;position:relative;overflow:hidden}
+.ozetArac::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--cizgi)}
+.ozetArac:has(.durumHap.yolda)::before{background:var(--yesil)}
+.oaUst{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+.oaKisi strong{display:block;font-size:20px;letter-spacing:-.02em}
+.oaKisi small{color:var(--soluk);font-size:13px}
+.oaAlt{display:flex;align-items:flex-end;justify-content:space-between;width:100%;gap:8px;border-top:1px solid var(--cizgi);padding-top:12px}
+.oaAlt small{display:block;color:var(--soluk);font-size:12px;font-weight:600}
+.oaAlt b{font-size:22px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.oaAlt b.negatif{color:var(--kirmizi)}
+.durumHap{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--yuzey2);color:var(--soluk);border:1px solid var(--cizgi)}
+.durumHap.yolda{background:#1f9d551a;color:var(--yesil);border-color:#1f9d5540}
+.durumHap.yolda i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.ozetArac .rozet{font-size:13px;padding:4px 10px;border-radius:99px}

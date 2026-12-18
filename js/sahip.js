@@ -152,7 +152,11 @@ window.Sahip = (() => {
       const v = acik.find(x => x.arac_id === a.id);
       const n = u.filter(x => x.git[1] === a.id).length;
       const g = (kiralar.filter(x => x.arac_id === a.id && new Date(x.tarih) >= ayBasi(0)).reduce((t, x) => t + +x.tutar, 0)) - (giderler.filter(x => x.arac_id === a.id && x.tarih >= isoGun(ayBasi(0))).reduce((t, x) => t + +x.tutar, 0));
-      return `<button class="aracKart" data-sec="${a.id}"><span class="plaka">${esc(a.plaka)}</span><span>${v ? '● ' + esc(ad(v.sofor_id)) : '○ Kimsede değil'}</span><span>Bu ay net <b>${tl(g)}</b></span>${n ? `<span class="rozet acik">${n} uyarı</span>` : '<span class="rozet cozuldu">sorun yok</span>'}</button>`;
+      return `<button class="aracKart ozetArac" data-sec="${a.id}">
+        <span class="oaUst"><span class="plaka">${esc(a.plaka)}</span>${v ? '<span class="durumHap yolda"><i></i>yolda</span>' : '<span class="durumHap">boşta</span>'}</span>
+        <span class="oaKisi"><strong>${v ? esc(ad(v.sofor_id)) : 'Kimsede değil'}</strong><small>${v ? `${T.tarihSaat(v.baslangic)}'den beri` : 'Teslim alınınca görünür'}</small></span>
+        <span class="oaAlt"><span><small>Bu ay net</small><b class="${g < 0 ? 'negatif' : ''}">${tl(g)}</b></span>${n ? `<span class="rozet acik">${n} uyarı</span>` : '<span class="rozet cozuldu">sorun yok</span>'}</span>
+      </button>`;
     }).join('') : '';
     const v = secili !== 'hepsi' ? acik[0] : null;
     const bugun0 = new Date(); bugun0.setHours(0, 0, 0, 0);
@@ -168,7 +172,14 @@ window.Sahip = (() => {
           <div><small>Bugünkü kira</small><b>${tl(bugunKira)}</b></div>
           <div><small>Bu ay net</small><b class="${net < 0 ? 'negatif' : ''}">${tl(net)}</b></div>
           <div><small>Kilometre</small><b>${(arac().km_son || 0).toLocaleString('tr-TR')}</b></div>
-        </div></div>` : `<div class="aracKartlar">${kartlar}</div>`;
+        </div></div>` : `<div class="hero">
+        <div class="heroUst"><span class="kEtiket">Tüm araçlar</span><span class="${acik.length ? 'canli' : 'bosta'}">${acik.length ? '<i></i>' : ''}${acik.length}/${araclar.length} yolda</span></div>
+        <div class="heroRakam ikiRakam">
+          <div><small>Bugünkü kira</small><b>${tl(bugunKira)}</b></div>
+          <div><small>Bu ay net</small><b class="${net < 0 ? 'negatif' : ''}">${tl(net)}</b></div>
+        </div></div>
+      <div class="bolumBaslik"><h3>Araçlarım</h3><small>detay için dokun</small></div>
+      <div class="aracKartlar">${kartlar}</div>`;
     kok().innerHTML = `
       <div class="selam"><span>${selam}${ilkAd ? ',' : ''}</span><h1>${esc(ilkAd || 'Hoş geldin')}</h1><small>${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
       ${hero}
